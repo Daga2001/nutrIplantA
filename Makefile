@@ -12,7 +12,7 @@
 help:
 	@echo "Comandos disponibles:"
 	@echo ""
-	@echo "  make up         Levantar el stack (postgres + minio + gateway)"
+	@echo "  make up         Levantar el stack (postgres + seaweedfs + gateway)"
 	@echo "  make down       Detener el stack (preserva datos)"
 	@echo "  make restart    Reiniciar el stack"
 	@echo "  make logs       Ver logs en tiempo real"

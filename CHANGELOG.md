@@ -9,6 +9,10 @@ El versionado sigue [Semantic Versioning](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Cambiado
+
+- La caja local MinIO pasa a una sola caja SeaweedFS gratuita. La pantalla está en http://localhost:12535. La aplicación no sube fotos.
+
 ### En progreso
 
 - HU-02: Login con JWT y refresh tokens (Sprint 2).

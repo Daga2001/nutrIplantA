@@ -20,7 +20,7 @@ nutrI-plantA permite a agricultores e investigadores analizar fotografías de ho
 
 ## Arquitectura
 
-Monorepo con microservicios independientes, API Gateway como punto único de entrada, almacenamiento de imágenes en MinIO y frontend SPA en React.
+Monorepo con microservicios independientes, API Gateway como punto único de entrada, una caja local SeaweedFS para archivos de ejemplo, y frontend SPA en React. La aplicación todavía no sube la foto.
 
 ```
 Internet / Navegador
@@ -31,7 +31,7 @@ auth-service  diagnostico-service
              
         ↘         ↙
        PostgreSQL 
-       MinIO      
+       SeaweedFS
 ```
 
 Documentos de referencia:
@@ -70,7 +70,7 @@ Documentos de referencia:
 | Componente | Tecnología |
 |---|---|
 | Orquestación local | Docker Compose v2 |
-| Object storage | MinIO 2024-12 |
+| Object storage | SeaweedFS 4.50, edición libre, una caja |
 | Servidor web (prod) | Nginx alpine |
 | CI/CD | GitHub Actions + Qodo |
 
@@ -102,8 +102,9 @@ Edita `.env` y cambia los valores marcados como `CHANGEME`:
 ```env
 POSTGRES_PASSWORD=CHANGEME
 JWT_SECRET_KEY=CHANGEME_min32chars
-MINIO_ROOT_PASSWORD=CHANGEME
 ```
+
+El login de la pantalla SeaweedFS ya viene en `.env.example`: `admin` / `secret123`. No lo dejes en blanco.
 
 ### 3. Construir las imágenes Docker
 
@@ -135,7 +136,7 @@ Debes ver todos los servicios en estado `Up (healthy)`:
 | nutriplanta-auth 
 | nutriplanta-diagnostico 
 | nutriplanta-postgres 
-| nutriplanta-minio 
+| nutriplanta-seaweedfs | 12535 | 
 
 ### 6. Verificar endpoints de salud
 
@@ -167,12 +168,16 @@ docker exec -it nutriplanta-postgres psql -U nutriplanta -d nutriplanta \
   -c "UPDATE auth.users SET status='APROBADO', role='ADMIN' WHERE email='admin@tudominio.com';"
 ```
 
-### 9. Acceder a la consola de MinIO
+### 9. Abrir la pantalla de SeaweedFS
 
-Abre: **http://localhost:9001**
+Abre: **http://localhost:12535**
 
-- Usuario: `minioadmin`
-- Contraseña: valor de `MINIO_ROOT_PASSWORD` en `.env`
+- Usuario: `admin`
+- Contraseña: `secret123`
+
+Los pasos cortos, el aviso de botones que pueden no funcionar, y los tres archivos de ejemplo están en `docs/demo/seaweedfs.md`.
+
+La aplicación no sube la foto. Esa pantalla es la caja de la demo.
 
 ## Comandos útiles
 

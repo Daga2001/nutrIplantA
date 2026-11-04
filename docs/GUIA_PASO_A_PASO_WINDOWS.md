@@ -104,7 +104,7 @@ git status
 git commit -m "chore: scaffolding inicial del Sprint 0
 
 - Estructura monorepo con services/, frontend/, gateway/
-- docker-compose con postgres, minio y gateway hello-world
+- docker-compose con postgres, seaweedfs y gateway hello-world
 - Documentación: README, CONTRIBUTING, arquitectura, backlog
 - CI: workflow para PR a develop
 - Plantillas de PR e issues
@@ -165,8 +165,8 @@ docker-compose up -d
 # Verás algo como:
 # [+] Running 4/4
 #  ✔ Container nutriplanta-postgres     Started
-#  ✔ Container nutriplanta-minio        Started
-#  ✔ Container nutriplanta-minio-init   Started
+#  ✔ Container nutriplanta-seaweedfs        Started
+#  ✔ Container nutriplanta-seaweedfs-init   Started
 #  ✔ Container nutriplanta-gateway      Started
 
 # Verificar estado
@@ -178,7 +178,7 @@ Salida esperada (todos en estado `Up` o `running`, con `healthy` para los que ti
 ```
 NAME                       STATUS                       PORTS
 nutriplanta-gateway        Up X seconds (healthy)       0.0.0.0:8080->8080/tcp
-nutriplanta-minio          Up X seconds (healthy)       0.0.0.0:9000-9001->...
+nutriplanta-seaweedfs     Up X seconds (healthy)       0.0.0.0:8333->8333/tcp, 0.0.0.0:12535->12535/tcp
 nutriplanta-postgres       Up X seconds (healthy)       0.0.0.0:5432->5432/tcp
 ```
 
@@ -198,11 +198,13 @@ Start-Process "http://localhost:8080/api/v1/docs"
 ```
 
 ```powershell
-# Test 3: consola MinIO
-# Abrir en navegador: http://localhost:9001
-# Login: minioadmin / [el password que configuraste en .env]
-# Debe mostrar el bucket "diagnosticos" creado automáticamente
-Start-Process "http://localhost:9001"
+# Test 3: pantalla de SeaweedFS
+# Abrir en navegador: http://localhost:12535
+# Login: admin / secret123
+# Algunos botones pueden no funcionar.
+# Debe mostrar el bucket "diagnosticos" con los tres archivos de ejemplo.
+# Pasos: docs/demo/seaweedfs.md
+Start-Process "http://localhost:12535"
 ```
 
 ```powershell

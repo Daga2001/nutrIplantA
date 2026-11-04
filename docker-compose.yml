@@ -1,7 +1,10 @@
 # ============================================================
 # nutrI-plantA — Sprints 1, 2, 3, 4, 5, 6, 7 y 8
-# Stack completo: postgres + minio + gateway + auth + diagnostico + sugerencia + plan + recordatorio
+# Stack completo: postgres + seaweedfs + gateway + auth + diagnostico + sugerencia + plan + recordatorio
+# Proyecto propio para poder correr junto a una demo de RustFS.
 # ============================================================
+
+name: nutriplanta-seaweedfs
 
 services:
 
@@ -26,41 +29,59 @@ services:
     networks:
       - nutriplanta-net
 
-  minio:
-    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
-    container_name: nutriplanta-minio
+  # One free SeaweedFS process. weed mini starts the master, volume,
+  # filer, S3 gateway, and Admin UI together. OIDC is not enabled.
+  seaweedfs:
+    image: chrislusf/seaweedfs@sha256:c2658820e763294a9e9de7b36c81e59b879e3459148351aee4e31a126ca64860
+    pull_policy: missing
+    container_name: nutriplanta-seaweedfs
     restart: unless-stopped
-    command: server /data --console-address ":9001"
+    command:
+      - mini
+      - -dir=/data
+      - -admin.user=${SEAWEEDFS_ADMIN_USER:-admin}
+      - -admin.password=${SEAWEEDFS_ADMIN_PASSWORD:-secret123}
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      AWS_ACCESS_KEY_ID: ${SEAWEEDFS_S3_ACCESS_KEY:-admin}
+      AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_S3_SECRET_KEY:-secret}
+      AWS_DEFAULT_REGION: us-east-1
     ports:
-      - "${MINIO_PORT}:9000"
-      - "${MINIO_CONSOLE_PORT}:9001"
+      - "${SEAWEEDFS_S3_PORT:-8333}:8333"
+      - "${SEAWEEDFS_ADMIN_PORT:-12535}:12535"
     volumes:
-      - minio_data:/data
+      - seaweedfs_data:/data
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:12535/login"]
       interval: 10s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 10
+      start_period: 20s
     networks:
       - nutriplanta-net
 
-  minio-init:
-    image: minio/mc:RELEASE.2024-11-21T17-21-54Z
-    container_name: nutriplanta-minio-init
+  seaweedfs-init:
+    image: amazon/aws-cli:2.27.50
+    pull_policy: missing
+    container_name: nutriplanta-seaweedfs-init
     depends_on:
-      minio:
+      seaweedfs:
         condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD};
-      mc mb local/${MINIO_BUCKET_DIAGNOSTICOS} --ignore-existing;
-      echo 'Bucket diagnosticos listo';
-      exit 0;
-      "
+    environment:
+      AWS_ACCESS_KEY_ID: ${SEAWEEDFS_S3_ACCESS_KEY:-admin}
+      AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_S3_SECRET_KEY:-secret}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_PAGER: ""
+      SEAWEEDFS_S3_ENDPOINT: http://seaweedfs:8333
+      SEAWEEDFS_BUCKET: diagnosticos
+    entrypoint: ["/bin/sh", "/seaweedfs-init.sh"]
+    volumes:
+      - ./scripts/dev/seaweedfs-init.sh:/seaweedfs-init.sh:ro
+      - ./scripts/dev/diagnosticos-bucket-policy.json:/policy.json:ro
+      - ./scripts/dev/diagnosticos-object-lock.json:/object-lock.json:ro
+      - ./scripts/dev/diagnosticos-encryption.json:/encryption.json:ro
+      - ./docs/arquitectura/NutriPlantA_Vista_Logica.jpg:/seed/NutriPlantA_Vista_Logica.jpg:ro
+      - ./docs/arquitectura/20260515_DAS_nutrIplantA.docx:/seed/20260515_DAS_nutrIplantA.docx:ro
+      - ./docs/backlog/nutrIplantA_ProductBacklog_v1.0.docx:/seed/nutrIplantA_ProductBacklog_v1.0.docx:ro
     networks:
       - nutriplanta-net
 
@@ -152,11 +173,12 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
-      MINIO_HOST: minio
-      MINIO_PORT: 9000
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
-      MINIO_BUCKET_DIAGNOSTICOS: ${MINIO_BUCKET_DIAGNOSTICOS}
+      # Unused by the service today. Photo behavior is unchanged.
+      MINIO_HOST: seaweedfs
+      MINIO_PORT: 8333
+      MINIO_ROOT_USER: ${SEAWEEDFS_S3_ACCESS_KEY:-admin}
+      MINIO_ROOT_PASSWORD: ${SEAWEEDFS_S3_SECRET_KEY:-secret}
+      MINIO_BUCKET_DIAGNOSTICOS: diagnosticos
     ports:
       - "127.0.0.1:8002:8002"
     depends_on:
@@ -164,7 +186,7 @@ services:
         condition: service_healthy
       diagnostico-migrations:
         condition: service_completed_successfully
-      minio:
+      seaweedfs:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8002/api/v1/diagnostico/health"]
@@ -210,11 +232,11 @@ services:
 
 volumes:
   postgres_data:
-    name: nutriplanta-postgres-data
-  minio_data:
-    name: nutriplanta-minio-data
+    name: nutriplanta-seaweedfs-postgres-data
+  seaweedfs_data:
+    name: nutriplanta-seaweedfs-data
 
 networks:
   nutriplanta-net:
-    name: nutriplanta-net
+    name: nutriplanta-seaweedfs-net
     driver: bridge
