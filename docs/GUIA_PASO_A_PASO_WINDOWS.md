@@ -165,8 +165,8 @@ docker-compose up -d
 # Verás algo como:
 # [+] Running 4/4
 #  ✔ Container nutriplanta-postgres     Started
-#  ✔ Container nutriplanta-minio        Started
-#  ✔ Container nutriplanta-minio-init   Started
+#  ✔ Container nutriplanta-rustfs        Started
+#  ✔ Container nutriplanta-rustfs-init   Started
 #  ✔ Container nutriplanta-gateway      Started
 
 # Verificar estado
@@ -178,7 +178,7 @@ Salida esperada (todos en estado `Up` o `running`, con `healthy` para los que ti
 ```
 NAME                       STATUS                       PORTS
 nutriplanta-gateway        Up X seconds (healthy)       0.0.0.0:8080->8080/tcp
-nutriplanta-minio          Up X seconds (healthy)       0.0.0.0:9000-9001->...
+nutriplanta-rustfs         Up X seconds (healthy)       0.0.0.0:9000-9001->...
 nutriplanta-postgres       Up X seconds (healthy)       0.0.0.0:5432->5432/tcp
 ```
 
@@ -198,10 +198,11 @@ Start-Process "http://localhost:8080/api/v1/docs"
 ```
 
 ```powershell
-# Test 3: consola MinIO
+# Test 3: consola RustFS
 # Abrir en navegador: http://localhost:9001
-# Login: minioadmin / [el password que configuraste en .env]
-# Debe mostrar el bucket "diagnosticos" creado automáticamente
+# Login: nutriplanta / nutriplanta-demo
+# Debe mostrar el bucket "diagnosticos" con tres archivos del repositorio
+# Pasos: docs/rustfs-demo.md
 Start-Process "http://localhost:9001"
 ```
 

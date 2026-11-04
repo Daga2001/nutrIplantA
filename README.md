@@ -20,7 +20,7 @@ nutrI-plantA permite a agricultores e investigadores analizar fotografías de ho
 
 ## Arquitectura
 
-Monorepo con microservicios independientes, API Gateway como punto único de entrada, almacenamiento de imágenes en MinIO y frontend SPA en React.
+Monorepo con microservicios independientes, API Gateway como punto único de entrada, y frontend SPA en React. Esta rama usa una caja RustFS para la prueba local. La aplicación sigue sin guardar ni leer la foto.
 
 ```
 Internet / Navegador
@@ -31,7 +31,7 @@ auth-service  diagnostico-service
              
         ↘         ↙
        PostgreSQL 
-       MinIO      
+       RustFS     
 ```
 
 Documentos de referencia:
@@ -70,7 +70,7 @@ Documentos de referencia:
 | Componente | Tecnología |
 |---|---|
 | Orquestación local | Docker Compose v2 |
-| Object storage | MinIO 2024-12 |
+| Object storage | RustFS (una caja, consola en el puerto 9001) |
 | Servidor web (prod) | Nginx alpine |
 | CI/CD | GitHub Actions + Qodo |
 
@@ -102,8 +102,9 @@ Edita `.env` y cambia los valores marcados como `CHANGEME`:
 ```env
 POSTGRES_PASSWORD=CHANGEME
 JWT_SECRET_KEY=CHANGEME_min32chars
-MINIO_ROOT_PASSWORD=CHANGEME
 ```
+
+La consola de almacenamiento no usa `MINIO_ROOT_PASSWORD`. El acceso de esta prueba está en `docs/rustfs-demo.md`.
 
 ### 3. Construir las imágenes Docker
 
@@ -135,7 +136,7 @@ Debes ver todos los servicios en estado `Up (healthy)`:
 | nutriplanta-auth 
 | nutriplanta-diagnostico 
 | nutriplanta-postgres 
-| nutriplanta-minio 
+| nutriplanta-rustfs 
 
 ### 6. Verificar endpoints de salud
 
@@ -167,12 +168,16 @@ docker exec -it nutriplanta-postgres psql -U nutriplanta -d nutriplanta \
   -c "UPDATE auth.users SET status='APROBADO', role='ADMIN' WHERE email='admin@tudominio.com';"
 ```
 
-### 9. Acceder a la consola de MinIO
+### 9. Abrir la consola de RustFS
+
+Pasos cortos y el acceso de esta prueba: `docs/rustfs-demo.md`.
 
 Abre: **http://localhost:9001**
 
-- Usuario: `minioadmin`
-- Contraseña: valor de `MINIO_ROOT_PASSWORD` en `.env`
+- Usuario: `nutriplanta`
+- Contraseña: `nutriplanta-demo`
+
+No uses `rustfsadmin`. El bucket `diagnosticos` ya trae tres archivos del repositorio.
 
 ## Comandos útiles
 
