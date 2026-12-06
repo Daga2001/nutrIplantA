@@ -13,6 +13,7 @@ The bounded website changes:
 - Keep `new-password` autocomplete on both password fields when “Mostrar” changes their visible input type.
 - Count password length in Unicode characters, matching the server's existing8–64-character validation rather than JavaScript UTF-16 units.
 - Associate help controls and advisory duplicate errors with their field/tooltip text; preserve the supplied tooltip emphasis.
+- Preserve Uvicorn's structured access-log arguments while redacting username availability queries in gateway/auth logs. Real-formatter regressions also retain HTTPX URL-object redaction; successful requests must not cause formatter exceptions.
 - Match the provided W02 typography, controls, icons, focus/hover details and W02b/W02c states. No legal text was changed.
 - Limit default Playwright selection to website registration specs; retain the mobile spec separately. Verification CI targets lowercase `dguzman`, has no deployment job, and leaves its retained mobile job disabled.
 
