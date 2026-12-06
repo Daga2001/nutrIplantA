@@ -130,7 +130,7 @@ export default function LoginPage() {
             </div>
 
             <Link to="/register" className="btn-secondary w-full py-3 text-sm">
-              <span className="material-symbols-outlined text-lg">Solicitar acceso</span>
+              Registrarme
             </Link>
           </div>
 

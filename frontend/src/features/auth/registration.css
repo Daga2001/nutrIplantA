@@ -9,7 +9,7 @@
   --uva2: #4a4152;
   --borde: #6b6472;
   --linea: #dce2d9;
-  --f: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --f: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
   font: 18px/1.5 var(--f);
   color: var(--uva);
   background: var(--papel);
@@ -117,6 +117,7 @@
   padding: 0 16px;
   font-size: 18px;
   color: var(--uva);
+  line-height: normal;
 }
 .registration .inp:focus {
   outline: 3px solid #0f4c85;
@@ -148,6 +149,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  line-height: normal;
 }
 .registration .eye .ic {
   font-size: 20px;
@@ -213,6 +215,7 @@
   justify-content: space-between;
   padding: 12px 0;
   font-size: 17px;
+  gap: 16px;
 }
 .registration .kv > span {
   color: var(--uva2);
@@ -232,7 +235,7 @@
   border: 2px solid var(--borde);
   border-radius: 6px;
   flex: none;
-  margin: 0;
+  margin: -1px 0 0;
   cursor: pointer;
 }
 .registration .chk input:checked {
@@ -240,11 +243,14 @@
   border-color: var(--hoja);
 }
 .registration .chk input:checked:after {
-  content: '✓';
+  content: 'check';
   display: block;
   color: white;
   text-align: center;
   font-size: 20px;
+  font-family: 'Material Symbols Rounded';
+  font-weight: 500;
+  line-height: 24px;
 }
 .registration .chk a {
   font-weight: 700;
@@ -268,6 +274,7 @@
   padding: 0 22px;
   text-decoration: none;
   cursor: pointer;
+  gap: 10px;
 }
 .registration .btn.out {
   background: #fff;
@@ -300,6 +307,14 @@
   align-items: center;
   justify-content: center;
   padding: 0;
+  cursor: help;
+}
+.registration .tip > button:hover {
+  background: var(--enves);
+}
+.registration .tip > button:focus-visible {
+  outline: 3px solid #0f4c85;
+  outline-offset: -4px;
 }
 .registration .tip > span {
   position: absolute;
@@ -314,7 +329,7 @@
   font-size: 15px;
   line-height: 1.4;
   display: none;
-  box-shadow: 0 6px 16px #1d16224d;
+  box-shadow: 0 6px 16px rgba(29, 22, 34, 0.3);
 }
 .registration .tip:hover > span,
 .registration .tip:focus-within > span {
@@ -333,6 +348,7 @@
   display: flex;
   align-items: center;
   padding-top: 6px;
+  gap: 8px;
 }
 .registration .logo {
   display: inline-flex;
@@ -386,6 +402,7 @@
 .registration .tip .ic {
   font-size: 20px;
 }
+.registration .ic.f,
 .registration .rule.ok .ic {
   font-variation-settings:
     'FILL' 1,

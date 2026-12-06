@@ -57,3 +57,31 @@ it('debounces400ms, ignores stale results and keeps unavailable responses neutra
   await act(async () => { vi.advanceTimersByTime(400) })
   expect(green()).toBe(false)
 })
+
+it('associates an advisory taken error with the username input', async () => {
+  vi.useFakeTimers()
+  vi.mocked(authApi.usernameAvailability).mockResolvedValue({ data: { username: 'taken.user', available: false } } as never)
+  render(<MemoryRouter><RegisterPage /></MemoryRouter>)
+  const input = screen.getByLabelText('Nombre de usuario')
+  fireEvent.change(input, { target: { value: 'taken.user' } })
+  await act(async () => { vi.advanceTimersByTime(400) })
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  expect(input.classList.contains('bad')).toBe(true)
+  expect(document.getElementById(input.getAttribute('aria-describedby')!)?.textContent).toContain('Ese nombre de usuario ya lo tiene otra persona.')
+})
+
+it('does not apply a late registration conflict to an edited username', async () => {
+  let reject!: (error: unknown) => void
+  vi.mocked(authApi.register).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+  render(<MemoryRouter><RegisterPage /></MemoryRouter>)
+  for (const [label, value] of Object.entries({ 'Nombre completo': 'Ana Rojas', 'Nombre de usuario': 'old.user', Contraseña: 'Investiga2026!', 'Confirmar contraseña': 'Investiga2026!' })) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.click(screen.getByRole('button', { name: 'Registrarme' }))
+  fireEvent.change(screen.getByLabelText('Nombre de usuario'), { target: { value: 'new.user' } })
+  const duplicate = 'Ese nombre de usuario ya lo tiene otra persona. Pruebe con otro, por ejemplo carlos.ramirez.'
+  await act(async () => reject({ isAxiosError: true, response: { status: 409, data: { fields: { username: duplicate }, message: duplicate } } }))
+  expect(screen.queryAllByText(duplicate)).toHaveLength(0)
+  expect(screen.getByText('Nadie más lo tiene').classList.contains('ok')).toBe(false)
+})

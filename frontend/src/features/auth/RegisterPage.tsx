@@ -12,9 +12,9 @@ const failure = 'No fue posible completar el registro. Intente nuevamente.'
 type FieldName =
   'full_name' | 'username' | 'password' | 'confirm_password' | 'email'
 
-function Icon({ children }: { children: string }) {
+function Icon({ children, filled = false }: { children: string; filled?: boolean }) {
   return (
-    <span className="ic" aria-hidden="true">
+    <span className={filled ? 'ic f' : 'ic'} aria-hidden="true">
       {children}
     </span>
   )
@@ -40,7 +40,7 @@ function Field({
 }: {
   name: string
   title: string
-  help: string
+  help: ReactNode
   error?: string
   children: ReactNode
 }) {
@@ -58,10 +58,10 @@ function Field({
           )}
         </label>
         <span className="tip">
-          <button type="button" aria-label={`Ayuda sobre: ${title}`}>
+          <button type="button" aria-label={`Ayuda sobre: ${name === 'email' ? 'Correo electrónico' : title}`} aria-describedby={`${name}-help`}>
             <Icon>info</Icon>
           </button>
-          <span role="tooltip">{help}</span>
+          <span role="tooltip" id={`${name}-help`}>{help}</span>
         </span>
       </div>
       {children}
@@ -88,12 +88,19 @@ export default function ResearcherRegistration() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState(false)
+  const [completed, setCompleted] = useState<{ email: string } | null>(null)
   const availability = useUsernameAvailability(form.username)
+  const fieldErrors: Record<string, string | undefined> = {
+    ...errors,
+    username: errors.username || (availability.available === false
+      ? 'Ese nombre de usuario ya lo tiene otra persona. Pruebe con otro, por ejemplo carlos.ramirez.'
+      : undefined),
+  }
+  const passwordLength = [...form.password].length
   const passwordRules: [string, boolean][] = [
     [
       'Entre 8 y 64 caracteres',
-      form.password.length >= 8 && form.password.length <= 64,
+      passwordLength >= 8 && passwordLength <= 64,
     ],
     [
       'Una mayúscula y una minúscula',
@@ -109,7 +116,7 @@ export default function ResearcherRegistration() {
     <input
       id={name}
       name={name}
-      className={`inp ${errors[name] ? 'bad' : ''}`}
+      className={`inp ${fieldErrors[name] ? 'bad' : ''}`}
       type={type}
       value={form[name]}
       onChange={(e) => {
@@ -119,11 +126,11 @@ export default function ResearcherRegistration() {
           if (message === errors.username) setMessage('')
         }
       }}
-      aria-invalid={!!errors[name]}
-      aria-describedby={errors[name] ? `${name}-error` : undefined}
+      aria-invalid={!!fieldErrors[name]}
+      aria-describedby={fieldErrors[name] ? `${name}-error` : undefined}
       autoCapitalize={name === 'username' ? 'none' : undefined}
       autoComplete={
-        type === 'password'
+        name === 'password' || name === 'confirm_password'
           ? 'new-password'
           : name === 'username'
             ? 'username'
@@ -188,7 +195,7 @@ export default function ResearcherRegistration() {
         role: 'INVESTIGADOR',
         policy_accepted: true,
       })
-      setDone(true)
+      setCompleted({ email: form.email })
       // Never retain credentials after successful creation.
       setForm((p) => ({ ...p, password: '', confirm_password: '' }))
     } catch (error: unknown) {
@@ -211,7 +218,7 @@ export default function ResearcherRegistration() {
       setBusy(false)
     }
   }
-  if (done)
+  if (completed)
     return (
       <div className="registration">
         <main className="auth finished-layout">
@@ -230,8 +237,8 @@ export default function ResearcherRegistration() {
               <Icon>hourglass_top</Icon>
             </span>
             <h1 className="h">Su cuenta fue registrada</h1>
-            <p className="pending-message">{form.email ? pending : 'Su cuenta fue registrada y está pendiente de aprobación. Si registró un correo, le avisaremos allí cuando un administrador la apruebe.'}</p>
-            {!form.email && (
+            <p className="pending-message">{completed.email ? pending : 'Su cuenta fue registrada y está pendiente de aprobación. Si registró un correo, le avisaremos allí cuando un administrador la apruebe.'}</p>
+            {!completed.email && (
               <div className="note sky" role="note">
                 <Icon>info</Icon>
                 <span>
@@ -279,8 +286,8 @@ export default function ResearcherRegistration() {
             <Field
               name="username"
               title="Nombre de usuario"
-              help="Para qué sirve: entrar a la plataforma. Qué acepta: de 4 a 20 caracteres: letras sin tilde, números, punto (.) y guion bajo (_), sin espacios. No puede ser igual al de otra persona; «Ana» y «ana» cuentan como el mismo usuario. Ejemplo: ana.rojas"
-              error={errors.username || (availability.available === false ? 'Ese nombre de usuario ya lo tiene otra persona. Pruebe con otro, por ejemplo carlos.ramirez.' : undefined)}
+              help={<><b>Para qué sirve:</b> entrar a la plataforma. <b>Qué acepta:</b> de 4 a 20 caracteres: letras sin tilde, números, punto (.) y guion bajo (_), sin espacios. No puede ser igual al de otra persona; «Ana» y «ana» cuentan como el mismo usuario. <b>Ejemplo:</b> ana.rojas</>}
+              error={fieldErrors.username}
             >
               {input('username')}
               <Rules
@@ -304,7 +311,7 @@ export default function ResearcherRegistration() {
             <Field
               name="password"
               title="Contraseña"
-              help="Para qué sirve: proteger su cuenta. Qué acepta: de 8 a 64 caracteres con una mayúscula, una minúscula, un número y un carácter especial. Ejemplo: Investiga2026!"
+              help={<><b>Para qué sirve:</b> proteger su cuenta. <b>Qué acepta:</b> de 8 a 64 caracteres con una mayúscula, una minúscula, un número y un carácter especial. <b>Ejemplo:</b> Investiga2026!</>}
               error={errors.password}
             >
               {password('password')}
@@ -321,12 +328,12 @@ export default function ResearcherRegistration() {
             <Field
               name="email"
               title="Correo electrónico (opcional, recomendado)"
-              help="Para qué sirve: recibir los avisos de la plataforma, recuperar su contraseña sin ayuda y recibir el código de la verificación en dos pasos. Qué acepta: un correo que usted revise. Es opcional. Ejemplo: ana.rojas@universidad.edu.co"
+              help={<><b>Para qué sirve:</b> recibir los avisos de la plataforma, recuperar su contraseña sin ayuda y recibir el código de la verificación en dos pasos. <b>Qué acepta:</b> un correo que usted revise. Es opcional. <b>Ejemplo:</b> ana.rojas@universidad.edu.co</>}
               error={errors.email}
             >
               {input('email', 'email')}
               <div className="note sky no-email" role="note">
-                <Icon>mark_email_unread</Icon>
+                <Icon filled>mark_email_unread</Icon>
                 <span>
                   Si no registra un correo, no le avisaremos cuando un
                   administrador apruebe su cuenta. Tendrá que intentar entrar de

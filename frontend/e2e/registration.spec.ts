@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, appendFile } from 'node:fs/promises'
 const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
 
 test('researcher registration reaches the real gateway and PostgreSQL', async ({ page }) => {
   await mkdir(directory, { recursive: true })
-  await page.goto('http://127.0.0.1:15174/W02_Registro.dc.html')
+  await page.goto(`${process.env.REFERENCE_URL || 'http://127.0.0.1:15174'}/W02_Registro.dc.html`)
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: `${directory}/reference-web-form.png`, fullPage: true })
   await page.goto('/register')
@@ -23,6 +23,7 @@ test('researcher registration reaches the real gateway and PostgreSQL', async ({
   expect(body.role).toBe('INVESTIGADOR')
   expect(body.status).toBe('PENDIENTE_APROBACION')
   expect(body.email).toBeNull()
+  await appendFile(`${directory}/registration-rows.jsonl`, JSON.stringify({ ...body, observed_at: new Date().toISOString() }) + '\n')
   await expect(page.getByRole('heading', { name: 'Su cuenta fue registrada' })).toBeVisible()
   await expect(page.getByText(/No le llegará ningún aviso/)).toBeVisible()
   await page.screenshot({ path: `${directory}/web-success.png`, fullPage: true })
