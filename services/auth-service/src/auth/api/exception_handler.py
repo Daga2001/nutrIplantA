@@ -16,6 +16,7 @@ from auth.domain.exceptions import (
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
     UserDeactivatedError,
+    UsernameAlreadyRegisteredError,
     UserNotApprovedError,
     UserNotFoundError,
 )
@@ -35,9 +36,19 @@ def register_exception_handlers(app: FastAPI) -> None:
             status_code=409,
             content={
                 "error": "email_already_registered",
-                "message": "Este correo ya está registrado. Inicie sesión o recupere su contraseña",
+                "message": "Ya existe una cuenta registrada con este correo electrónico.",
+                "fields": {"email": "Ya existe una cuenta registrada con este correo electrónico."},
             },
         )
+
+    @app.exception_handler(UsernameAlreadyRegisteredError)
+    async def username_already_registered(
+        request: Request, exc: UsernameAlreadyRegisteredError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=409, content={
+            "error": "username_already_registered", "message": exc.message,
+            "fields": {"username": exc.message},
+        })
 
     @app.exception_handler(InvalidCredentialsError)
     async def invalid_credentials(
@@ -105,8 +116,25 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_error(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
-        # Pydantic devuelve los errores en inglés. Los traducimos
-        # al primer mensaje legible de los errores.
+        if request.url.path.rstrip("/") in ("/api/v1/auth/register", "/api/v1/auth/usernames/availability"):
+            messages = {
+                "username": "El nombre de usuario solo puede tener letras sin tilde, números, punto y guion bajo, sin espacios.",
+                "full_name": "Escriba su nombre completo, entre 3 y 100 caracteres.",
+                "email": "El correo electrónico ingresado no tiene un formato válido.",
+                "password": "La contraseña no cumple los requisitos mínimos de seguridad.",
+                "confirm_password": "Las contraseñas no coinciden.",
+                "policy_accepted": "Debe aceptar la política de tratamiento de datos personales para registrarse.",
+            }
+            fields: dict[str, str] = {}
+            for error in exc.errors():
+                loc = error.get("loc", ())
+                field = str(loc[-1]) if len(loc) > 1 else "confirm_password"
+                fields[field] = messages.get(field, "Todos los campos obligatorios deben ser diligenciados.")
+            missing = any(e.get("type") == "missing" for e in exc.errors())
+            return JSONResponse(status_code=422, headers={"Cache-Control": "no-store"}, content={
+                "error": "validation_error", "fields": fields,
+                "message": "Todos los campos obligatorios deben ser diligenciados." if missing else next(iter(fields.values())),
+            })
         first_error = exc.errors()[0] if exc.errors() else {}
         msg = first_error.get("msg", "Datos inválidos")
         return JSONResponse(
@@ -120,12 +148,14 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def generic_error(request: Request, exc: Exception) -> JSONResponse:
         # 500 — solo para errores inesperados
-        logger.exception(f"Error no manejado: {exc}")
+        # SQL/validation exceptions can include passwords or PII in bound parameters.
+        logger.error("Unhandled request error (%s)", type(exc).__name__)
         return JSONResponse(
             status_code=500,
             content={
                 "error": "internal_error",
-                "message": "Error interno del servidor. Intente más tarde",
+                "message": "No fue posible completar el registro. Intente nuevamente."
+                if request.url.path.rstrip("/") == "/api/v1/auth/register" else "Error interno del servidor. Intente más tarde",
             },
         )
 

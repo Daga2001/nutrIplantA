@@ -16,6 +16,8 @@ RUN pip wheel --no-cache-dir --wheel-dir /build/wheels \
     "pydantic[email]==2.10.4" \
     "sqlalchemy[asyncio]==2.0.36" \
     "asyncpg==0.30.0" \
+    "psycopg[binary]==3.3.9" \
+    "procrastinate==3.12.0" \
     "psycopg2-binary==2.9.10" \
     "alembic==1.14.0" \
     "pyjwt==2.10.1" \

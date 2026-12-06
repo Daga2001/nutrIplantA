@@ -14,12 +14,14 @@ from auth.domain.services.admin_service import AdminService
 from auth.domain.services.auth_service import AuthService
 from auth.domain.services.session_service import SessionService
 from auth.domain.services.token_service import TokenService
+from auth.infrastructure.notifications.procrastinate_queue import ProcrastinateRegistrationQueue
 from auth.infrastructure.persistence.postgres_refresh_token_repository import (
     PostgresRefreshTokenRepository,
 )
 from auth.infrastructure.persistence.postgres_user_repository import (
     PostgresUserRepository,
 )
+from auth.infrastructure.persistence.registration_transaction import PostgresRegistrationTransaction
 
 
 async def get_settings_dep(request: Request) -> Settings:
@@ -34,6 +36,7 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
     async with session_factory() as session:
         try:
             yield session
+            await session.commit()
         except Exception:
             await session.rollback()
             raise
@@ -49,12 +52,15 @@ async def get_user_repository(
 async def get_auth_service(
     request: Request,
     user_repository: PostgresUserRepository = Depends(get_user_repository),
+    session: AsyncSession = Depends(get_db_session),
 ) -> AuthService:
     """Construir el AuthService con sus dependencias."""
     password_hasher = request.app.state.container.password_hasher()
     return AuthService(
         user_repository=user_repository,
         password_hasher=password_hasher,
+        registration_queue=ProcrastinateRegistrationQueue(session),
+        registration_transaction=PostgresRegistrationTransaction(session),
     )
 
 

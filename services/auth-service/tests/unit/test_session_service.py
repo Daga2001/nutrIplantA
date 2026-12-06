@@ -59,7 +59,7 @@ async def approved_user(user_repo: InMemoryUserRepository, fake_hasher) -> User:
     """Usuario aprobado y persistido en el repo."""
     from auth.domain.services.auth_service import AuthService
     svc = AuthService(user_repo, fake_hasher)
-    user = await svc.register("user@test.com", "Usuario Test", "MiP@ssw0rd!")
+    user = await svc.register("user@test.com", "Usuario Test", "MiP@ssw0rd!", username="usuario", role=UserRole.INVESTIGADOR, policy_accepted=True)
     user.approve(UserRole.AGRICULTOR)
     await user_repo.save(user)
     return user
@@ -108,7 +108,7 @@ class TestSessionServiceLogin:
     ) -> None:
         from auth.domain.services.auth_service import AuthService
         svc = AuthService(user_repo, fake_hasher)
-        await svc.register("pendiente@test.com", "Pendiente", "MiP@ssw0rd!")
+        await svc.register("pendiente@test.com", "Pendiente", "MiP@ssw0rd!", username="pendiente", role=UserRole.INVESTIGADOR, policy_accepted=True)
         # Sin aprobar
 
         with pytest.raises(UserNotApprovedError):

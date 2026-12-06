@@ -1,0 +1,63 @@
+name: Registration verification
+# Read-only verification: no deployment, production secrets or untrusted shell interpolation.
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [DGuzman]
+permissions:
+  contents: read
+jobs:
+  registration-server:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: nutriplanta_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ''
+      POSTGRES_DB: nutriplanta_test
+      REGISTRATION_TEST_DATABASE_URL: postgresql+psycopg://postgres@127.0.0.1:5432/nutriplanta_test
+      NOTIFICATION_TEST_CONNINFO: host=127.0.0.1 port=5432 user=postgres dbname=nutriplanta_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -e 'services/auth-service[dev]' -e 'services/diagnostico-service[dev]'
+      - run: psql -h 127.0.0.1 -U postgres -d nutriplanta_test -c 'CREATE SCHEMA auth'
+      - run: alembic upgrade head
+        working-directory: services/auth-service
+      - run: psql -h 127.0.0.1 -U postgres -d nutriplanta_test -c 'CREATE SCHEMA IF NOT EXISTS diagnostico'
+      - run: alembic upgrade head
+        working-directory: services/diagnostico-service
+      - run: ruff check src tests && mypy src && lint-imports && pytest --cov=auth --cov-fail-under=80
+        working-directory: services/auth-service
+      - run: ruff check app tests && pytest tests
+        working-directory: gateway
+        env: {PYTHONPATH: '.'}
+
+      - run: ruff check src tests && mypy src && lint-imports && pytest --cov=diagnostico --cov-fail-under=80
+        working-directory: services/diagnostico-service
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: npm ci && npm run lint && npm test && npm run build
+        working-directory: frontend
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {flutter-version: '3.50.2', channel: stable, cache: true}
+      - run: flutter pub get && flutter analyze && flutter test && flutter build apk --debug
+        working-directory: mobile

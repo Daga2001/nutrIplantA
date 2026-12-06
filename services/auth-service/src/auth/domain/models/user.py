@@ -14,6 +14,7 @@ class UserRole(StrEnum):
     """Roles del sistema según el JWT."""
 
     AGRICULTOR = "AGRICULTOR"
+    SUPERVISOR = "SUPERVISOR"
     INVESTIGADOR = "INVESTIGADOR"
     ADMIN = "ADMIN"
 
@@ -36,11 +37,11 @@ class User:
     - id es un UUID generado automáticamente.
     - email es único en el sistema (validado por el repositorio).
     - password_hash NUNCA se expone fuera del dominio.
-    - status inicial es PENDIENTE_APROBACION.
-    - role es null hasta que un admin lo asigne tras aprobar.
+    - El caso de uso de registro asigna el rol y el estado inicial por plataforma.
+    - Campos nuevos pueden ser nulos únicamente en cuentas heredadas.
     """
 
-    email: str
+    email: str | None
     full_name: str
     password_hash: str
     id: UUID = field(default_factory=uuid4)
@@ -48,6 +49,9 @@ class User:
     status: UserStatus = UserStatus.PENDIENTE_APROBACION
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    username: str | None = None
+    policy_accepted_at: datetime | None = None
+    policy_version: str | None = None
 
     def can_login(self) -> bool:
         """Solo usuarios aprobados con rol asignado pueden autenticarse."""

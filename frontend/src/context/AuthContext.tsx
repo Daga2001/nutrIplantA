@@ -8,7 +8,7 @@ interface AuthContextType {
   isAuthenticated: boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
-  register: (email: string, fullName: string, password: string) => Promise<void>
+
 }
 
 const AuthContext = createContext<AuthContextType | null>(null)
@@ -54,9 +54,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const register = async (email: string, fullName: string, password: string) => {
-    await authApi.register(email, fullName, password)
-  }
 
   return (
     <AuthContext.Provider value={{
@@ -65,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: !!user,
       login,
       logout,
-      register,
+
     }}>
       {children}
     </AuthContext.Provider>

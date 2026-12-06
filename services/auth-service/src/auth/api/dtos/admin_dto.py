@@ -10,7 +10,7 @@ from auth.domain.models.user import UserRole, UserStatus
 class UserAdminResponse(BaseModel):
     """Respuesta con datos de usuario para admin."""
     id: UUID
-    email: str
+    email: str | None
     full_name: str
     status: UserStatus
     role: UserRole | None
@@ -32,7 +32,7 @@ class ReactivarUsuarioRequest(BaseModel):
 class MeResponse(BaseModel):
     """Datos del usuario autenticado (endpoint /me)."""
     id: UUID
-    email: str
+    email: str | None
     full_name: str
     status: UserStatus
     role: UserRole | None

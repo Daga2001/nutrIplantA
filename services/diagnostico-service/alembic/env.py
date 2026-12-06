@@ -25,6 +25,15 @@ if config.config_file_name is not None:
 target_metadata = DiagnosticoBase.metadata # Se actualiza cuando se añadan modelos SQLAlchemy
 
 
+def include_name(name, type_, parent_names):
+    # Queue revisions are explicit/pinned; autogenerate must not drop sibling schemas.
+    if type_ == 'schema':
+        return name == 'diagnostico'
+    if type_ == 'table':
+        return parent_names.get('schema_name') == 'diagnostico'
+    return True
+
+
 def run_migrations_offline() -> None:
     url = config.get_main_option("sqlalchemy.url")
     context.configure(
@@ -33,6 +42,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         include_schemas=True,
+        include_name=include_name,
         version_table="alembic_version_diagnostico",
         version_table_schema="diagnostico",
     )
@@ -51,6 +61,7 @@ def run_migrations_online() -> None:
             connection=connection,
             target_metadata=target_metadata,
             include_schemas=True,
+            include_name=include_name,
             version_table="alembic_version_diagnostico",
             version_table_schema="diagnostico",
         )

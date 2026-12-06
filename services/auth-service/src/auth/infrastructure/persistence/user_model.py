@@ -29,10 +29,13 @@ class UserModel(Base):
         PgUUID(as_uuid=True),
         primary_key=True,
     )
-    email: Mapped[str] = mapped_column(
+    username: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    policy_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    policy_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    email: Mapped[str | None] = mapped_column(
         String(255),
         unique=True,
-        nullable=False,
+        nullable=True,
         index=True,
     )
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)

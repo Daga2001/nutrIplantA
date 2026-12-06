@@ -14,6 +14,10 @@ import jwt
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from app.registration_rate_limit import RegistrationRateLimiter
+from app.availability_privacy import configure_availability_log_privacy
+
+configure_availability_log_privacy()
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -35,6 +39,7 @@ PUBLIC_PATHS = {
     "/api/v1/health",
     "/api/v1/auth/login",
     "/api/v1/auth/register",
+    "/api/v1/auth/usernames/availability",
     "/api/v1/auth/refresh",
     "/api/v1/auth/health",
     "/api/v1/docs",
@@ -52,6 +57,14 @@ ROLE_REQUIRED: dict[str, str] = {
 # HTTP client compartido (connection pool)
 # ============================================================
 http_client: httpx.AsyncClient | None = None
+registration_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("REGISTRATION_RATE_LIMIT", "10")),
+    window=int(os.getenv("REGISTRATION_RATE_WINDOW_SECONDS", "60")),
+)
+availability_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("USERNAME_AVAILABILITY_RATE_LIMIT", "30")),
+    window=int(os.getenv("USERNAME_AVAILABILITY_RATE_WINDOW_SECONDS", "60")),
+)
 
 
 @asynccontextmanager
@@ -137,6 +150,23 @@ def _get_target_url(path: str) -> str:
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
     path = request.url.path
+
+    if request.method == "GET" and path.rstrip("/") == "/api/v1/auth/usernames/availability":
+        retry_after = availability_limiter.retry_after(request.client.host if request.client else "unknown")
+        if retry_after:
+            return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"}, content={
+                "error": "rate_limited", "message": "No fue posible completar el registro. Intente nuevamente.",
+            })
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    if request.method == "POST" and path.rstrip("/") == "/api/v1/auth/register":
+        retry_after = registration_limiter.retry_after(request.client.host if request.client else "unknown")
+        if retry_after:
+            return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after)}, content={
+                "error": "rate_limited", "message": "No fue posible completar el registro. Intente nuevamente.",
+            })
 
     # Rutas de health y docs siempre pasan
     if path in {"/api/v1/health", "/", "/api/v1/docs", "/api/v1/openapi.json"}:

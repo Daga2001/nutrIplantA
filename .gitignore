@@ -112,3 +112,11 @@ data/
 .cache/
 tmp/
 temp/
+
+# Flutter source must not be hidden by the Python lib/ pattern above.
+!mobile/lib/
+!mobile/lib/**
+frontend/test-results/
+frontend/playwright-report/
+# Static policy page does not need the supplied design-editor JavaScript runtime.
+frontend/public/registration/_runtime/

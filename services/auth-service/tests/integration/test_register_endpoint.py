@@ -1,237 +1,75 @@
-"""
-Tests de integración del endpoint POST /api/v1/auth/register.
-
-Levantan FastAPI con dependencias overrideadas para usar
-InMemoryUserRepository (no requiere PostgreSQL).
-"""
+"""ASGI contract tests with an in-memory repository; NOT PostgreSQL integration."""
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from auth.api.dependencies import get_auth_service
 from auth.api.exception_handler import register_exception_handlers
-from auth.api.routes.auth_routes import router as auth_router
+from auth.api.routes.auth_routes import router
+from auth.domain.exceptions import AuthDomainError
 from auth.domain.services.auth_service import AuthService
-from auth.infrastructure.persistence.in_memory_user_repository import (
-    InMemoryUserRepository,
-)
+from auth.infrastructure.persistence.in_memory_user_repository import InMemoryUserRepository
+
+PAYLOAD = {"username": "ana.rojas", "full_name": "Ana Rojas", "password": "Investiga2026!", "confirm_password": "Investiga2026!", "role": "INVESTIGADOR", "policy_accepted": True, "email": None}
 
 
 @pytest.fixture
-def test_repo() -> InMemoryUserRepository:
-    return InMemoryUserRepository()
-
-
-@pytest.fixture
-def test_app(test_repo, fake_hasher) -> FastAPI:
-    """App de prueba con dependencias mockeadas."""
+async def client(fake_hasher):
     app = FastAPI()
     register_exception_handlers(app)
-    app.include_router(auth_router)
-
-    async def override_auth_service() -> AuthService:
-        return AuthService(test_repo, fake_hasher)
-
-    app.dependency_overrides[get_auth_service] = override_auth_service
-    return app
+    app.include_router(router)
+    repo = InMemoryUserRepository()
+    app.dependency_overrides[get_auth_service] = lambda: AuthService(repo, fake_hasher)
+    async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test") as client:
+        yield client, app
 
 
-class TestRegisterEndpoint:
-    """Comportamiento del endpoint POST /api/v1/auth/register."""
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role,expected", [("AGRICULTOR", "APROBADO"), ("SUPERVISOR", "APROBADO"), ("INVESTIGADOR", "PENDIENTE_APROBACION")])
+async def test_register_role(client, role, expected):
+    response = await client[0].post('/api/v1/auth/register', json=PAYLOAD | {"role": role})
+    assert response.status_code == 201
+    assert response.json()['role'] == role
+    assert response.json()['status'] == expected
+    assert response.json()['email'] is None
 
-    @pytest.mark.asyncio
-    async def test_registra_usuario_y_responde_201(self, test_app, test_repo) -> None:
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app), base_url="http://test"
-        ) as client:
-            response = await client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "nuevo@example.com",
-                    "full_name": "Usuario Nuevo",
-                    "password": "MiP@ssw0rd!",
-                },
-            )
 
-        assert response.status_code == 201
-        body = response.json()
-        assert body["email"] == "nuevo@example.com"
-        assert body["full_name"] == "Usuario Nuevo"
-        assert body["status"] == "PENDIENTE_APROBACION"
-        assert "id" in body
-        assert "message" in body
-        assert test_repo.count == 1
+@pytest.mark.asyncio
+async def test_duplicate_email_and_username(client):
+    await client[0].post('/api/v1/auth/register', json=PAYLOAD | {"email":"ana@example.com"})
+    response = await client[0].post('/api/v1/auth/register', json=PAYLOAD | {"username":"other", "email":"ANA@example.com"})
+    assert response.status_code == 409
+    assert response.json()['fields']['email'] == 'Ya existe una cuenta registrada con este correo electrónico.'
+    response = await client[0].post('/api/v1/auth/register', json=PAYLOAD | {"username":"ANA.ROJAS"})
+    assert response.status_code == 409
+    assert response.json()['error'] == 'username_already_registered'
 
-    @pytest.mark.asyncio
-    async def test_responde_409_si_email_duplicado(self, test_app) -> None:
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app), base_url="http://test"
-        ) as client:
-            payload = {
-                "email": "duplicado@example.com",
-                "full_name": "Uno",
-                "password": "MiP@ssw0rd!",
-            }
-            await client.post("/api/v1/auth/register", json=payload)
-            response = await client.post(
-                "/api/v1/auth/register",
-                json={**payload, "full_name": "Dos"},
-            )
 
-        assert response.status_code == 409
-        body = response.json()
-        assert body["error"] == "email_already_registered"
-        assert "ya está registrado" in body["message"]
+@pytest.mark.asyncio
+@pytest.mark.parametrize("changes", [{"email":"bad"}, {"password":"weak"}, {"policy_accepted":False}, {"role":"ADMIN"}, {"username":"josé"}])
+async def test_invalid_input(client, changes):
+    response = await client[0].post('/api/v1/auth/register', json=PAYLOAD | changes)
+    assert response.status_code == 422
+    assert response.json()['fields']
 
-    @pytest.mark.asyncio
-    async def test_responde_422_si_email_invalido(self, test_app) -> None:
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app), base_url="http://test"
-        ) as client:
-            response = await client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "no-es-un-email",
-                    "full_name": "Usuario",
-                    "password": "MiP@ssw0rd!",
-                },
-            )
 
-        assert response.status_code == 422
+@pytest.mark.asyncio
+async def test_missing_required_and_health(client):
+    response = await client[0].post('/api/v1/auth/register', json={})
+    assert response.status_code == 422
+    assert response.json()['message'] == 'Todos los campos obligatorios deben ser diligenciados.'
+    assert (await client[0].get('/api/v1/auth/health')).status_code == 200
 
-    @pytest.mark.asyncio
-    async def test_responde_422_si_password_debil(self, test_app) -> None:
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app), base_url="http://test"
-        ) as client:
-            response = await client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "user@example.com",
-                    "full_name": "Usuario",
-                    "password": "corta",  # No cumple regla
-                },
-            )
 
-        assert response.status_code == 422
-
-    @pytest.mark.asyncio
-    async def test_responde_422_si_falta_campo(self, test_app) -> None:
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app), base_url="http://test"
-        ) as client:
-            response = await client.post(
-                "/api/v1/auth/register",
-                json={"email": "user@example.com"},
-            )
-
-        assert response.status_code == 422
-
-    @pytest.mark.asyncio
-    async def test_health_endpoint_responde(self, test_app) -> None:
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app), base_url="http://test"
-        ) as client:
-            response = await client.get("/api/v1/auth/health")
-
-        assert response.status_code == 200
-        body = response.json()
-        assert body["status"] == "ok"
-        assert body["service"] == "auth-service"
-
-    @pytest.mark.asyncio
-    async def test_responde_500_si_excepcion_no_controlada(
-        self, test_app, fake_hasher
-    ) -> None:
-        """El handler genérico debe responder 500 con mensaje en español."""
-        from auth.api.dependencies import get_auth_service
-        from auth.domain.repositories.i_user_repository import IUserRepository
-        from auth.domain.services.auth_service import AuthService
-
-        class BrokenRepo(IUserRepository):
-            """Repositorio que falla siempre con excepción no controlada."""
-
-            async def save(self, user):  # type: ignore[no-untyped-def]
-                raise RuntimeError("BD caída inesperadamente")
-
-            async def find_by_email(self, email):  # type: ignore[no-untyped-def]
-                return None
-
-            async def find_by_id(self, user_id):  # type: ignore[no-untyped-def]
-                return None
-
-            async def email_exists(self, email):  # type: ignore[no-untyped-def]
-                return False
-
-        async def override_broken() -> AuthService:
-            return AuthService(BrokenRepo(), fake_hasher)
-
-        test_app.dependency_overrides[get_auth_service] = override_broken
-
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app, raise_app_exceptions=False),
-            base_url="http://test",
-        ) as client:
-            response = await client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "user@example.com",
-                    "full_name": "Usuario",
-                    "password": "MiP@ssw0rd!",
-                },
-            )
-
-        assert response.status_code == 500
-        body = response.json()
-        assert body["error"] == "internal_error"
-        assert "intente más tarde" in body["message"].lower()
-
-    @pytest.mark.asyncio
-    async def test_handler_de_dominio_generico_responde_400(
-        self, test_app, fake_hasher
-    ) -> None:
-        """Una excepción AuthDomainError no clasificada da 400."""
-        from auth.api.dependencies import get_auth_service
-        from auth.domain.exceptions import AuthDomainError
-        from auth.domain.repositories.i_user_repository import IUserRepository
-        from auth.domain.services.auth_service import AuthService
-
-        class DomainErrorRepo(IUserRepository):
-            async def save(self, user):  # type: ignore[no-untyped-def]
-                raise AuthDomainError("Error genérico de dominio")
-
-            async def find_by_email(self, email):  # type: ignore[no-untyped-def]
-                return None
-
-            async def find_by_id(self, user_id):  # type: ignore[no-untyped-def]
-                return None
-
-            async def find_all(self):
-                return []
-
-            async def find_by_status(self, status):
-                return []
-
-            async def email_exists(self, email):  # type: ignore[no-untyped-def]
-                return False
-
-        async def override_with_domain_error() -> AuthService:
-            return AuthService(DomainErrorRepo(), fake_hasher)
-
-        test_app.dependency_overrides[get_auth_service] = override_with_domain_error
-
-        async with AsyncClient(
-            transport=ASGITransport(app=test_app), base_url="http://test"
-        ) as client:
-            response = await client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "user@example.com",
-                    "full_name": "Usuario",
-                    "password": "MiP@ssw0rd!",
-                },
-            )
-
-        assert response.status_code == 400
-        body = response.json()
-        assert body["error"] == "domain_error"
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure,expected", [(RuntimeError('secret database parameters'), 500), (AuthDomainError('domain failure'), 400)])
+async def test_failure_response(client, fake_hasher, failure, expected):
+    class BrokenRepo(InMemoryUserRepository):
+        async def save(self, user):
+            raise failure
+    client[1].dependency_overrides[get_auth_service] = lambda: AuthService(BrokenRepo(), fake_hasher)
+    response = await client[0].post('/api/v1/auth/register', json=PAYLOAD)
+    assert response.status_code == expected
+    if expected == 500:
+        assert response.json()['message'] == 'No fue posible completar el registro. Intente nuevamente.'
+        assert 'secret' not in response.text

@@ -33,11 +33,14 @@ api.interceptors.response.use(
 // Auth
 // ============================================================
 export const authApi = {
+  usernameAvailability: (username: string, signal?: AbortSignal) =>
+    api.get<{ username: string; available: boolean }>('/v1/auth/usernames/availability', { params: { username }, signal, timeout: 10000 }),
+
   login: (email: string, password: string) =>
     api.post('/v1/auth/login', { email, password }),
 
-  register: (email: string, full_name: string, password: string) =>
-    api.post('/v1/auth/register', { email, full_name, password }),
+  register: (payload: { username: string; email: string | null; full_name: string; password: string; confirm_password: string; role: 'INVESTIGADOR'; policy_accepted: true }) =>
+    api.post('/v1/auth/register', payload),
 
   logout: () =>
     api.post('/v1/auth/logout'),

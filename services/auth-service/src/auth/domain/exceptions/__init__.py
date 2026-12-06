@@ -23,6 +23,13 @@ class EmailAlreadyRegisteredError(AuthDomainError):
         self.email = email
 
 
+class UsernameAlreadyRegisteredError(AuthDomainError):
+    """Nombre de usuario ocupado, sin exponer los datos de la otra cuenta."""
+
+    def __init__(self) -> None:
+        super().__init__("Ese nombre de usuario ya lo tiene otra persona. Pruebe con otro, por ejemplo carlos.ramirez.")
+
+
 class InvalidCredentialsError(AuthDomainError):
     """Email o contraseña incorrectos. Mensaje genérico para no permitir
     enumeración de usuarios."""

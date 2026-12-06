@@ -11,11 +11,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from auth.api.availability_privacy import configure_availability_log_privacy
 from auth.api.exception_handler import register_exception_handlers
 from auth.api.routes.admin_routes import router as admin_router
 from auth.api.routes.auth_routes import router as auth_router
 from auth.api.routes.session_routes import router as session_router
 from auth.container import Container
+
+configure_availability_log_privacy()
 
 # Configurar logging básico
 logging.basicConfig(
