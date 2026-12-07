@@ -1,6 +1,10 @@
-# Mobile registration
+# Android registration source — SCRUM-18
 
-Flutter Android client for SCRUM-16. This is a functioning registration implementation, not proof of native Android acceptance. See ../docs/registration.md for exact outstanding criteria.
+Android testing pending.
+
+Flutter Android registration source under SCRUM-16, continued in a source-only stage. David performs Android testing separately. No mobile tests, builds or runtime/visual checks were executed for this continuation; no APK is supplied. This is not mobile or whole-story acceptance.
+
+See [the portable Android handoff](../docs/registration-android.md) for the exact-source manifest, toolchain/prerequisites, API and policy connectivity, external-machine build/run/test commands, preserved-test inventory and pending manual checklist. Historical website QA remains bound to its reviewed head4c71c6dd, not the changed source. Existing legal text and shared web/server contracts are unchanged.
 
 DAS feature layout:
 - lib/main.dart — composition, Material3 theme, registration/login navigation
@@ -8,8 +12,8 @@ DAS feature layout:
 - lib/features/auth/bloc/ — registration lifecycle and400ms advisory username-availability state
 - lib/features/auth/data/ — validated request model and real HTTP adapter
 
-Use Flutter3.50.2/Dart3.14.2. Run flutter pub get, flutter analyze, flutter test. Optional real local test: flutter test --dart-define=RUN_LOCAL_REGISTRATION=true. Start a dedicated PostgreSQL, auth and gateway first. API_BASE_URL is configurable; the Android emulator default is http://10.0.2.2:18000 (gateway, not an auth-service bypass).
+Use the recorded Flutter3.50.2/Dart3.14.2 baseline and preserve pubspec.lock. On the other computer, copy config/development.example.json to ignored config/development.local.json and configure the reachable development gateway/PDF. No secrets belong in Dart defines. The emulator gateway default remains http://10.0.2.2:18000; USB devices need reverse forwarding or an authorized reachable development origin. Do not bypass the gateway.
 
-Native verification needs Android SDK and a device/emulator; neither is claimed here. Build example: flutter build apk --debug --dart-define=API_BASE_URL=http://10.0.2.2:18000 --dart-define=POLICY_DOCUMENT_URL=<authorized-mobile-policy-pdf-url>. The supplied mobile-policy.pdf is preserved in assets and the web static assets. No provider/private credentials belong in Dart defines. Debug local HTTP is allowed; release HTTPS is required.
+The handoff's commands are for David's other computer only. Debug local HTTP is allowed; release HTTPS/signing/distribution is outside this task. POLICY_DOCUMENT_URL must identify the authorized mobile policy PDF; complete-policy/PDF buttons stay disabled without it. The supplied mobile-policy.pdf is preserved in assets and web public files.
 
-The web target is only a local rendering/test harness; it does not replace the requested Android app. Both roles have exercised the rebuilt full UI→gateway→auth→PostgreSQL path, but no APK/device acceptance is claimed. Availability never reserves a username; unknown/offline checks remain neutral and final submission is authoritative. The login landing screen only verifies navigation; SCRUM-6 login/logout/session work is outside this slice. Atkinson and the supplied Material Symbols Rounded font have bundled OFL/Apache license assets and LicenseRegistry entries. Reference-based layout/role/icon/policy tests do not replace native visual verification.
+Availability never reserves a username; unknown/offline checks remain neutral and final submission is authoritative. The initial route remains registration, with back/cancel to the login landing and its Registrarme entry; SCRUM-6 login/logout/session work is not implemented here. Atkinson and the supplied Material Symbols Rounded font retain their bundled OFL/Apache license assets and LicenseRegistry entries. Existing web-target/historical results do not replace Android verification; no web surrogate was run for this continuation.

@@ -8,6 +8,7 @@ import '../bloc/username_availability_cubit.dart';
 import '../data/registration_repository.dart';
 import 'policy_page.dart';
 import 'registration_back_bar.dart';
+import 'registration_help.dart';
 import 'registration_icons.dart';
 
 const leaf = Color(0xFF0B6138);
@@ -93,18 +94,38 @@ class _RegistrationPageState extends State<RegistrationPage> {
 
   Widget error(String? message) => message == null
       ? const SizedBox.shrink()
-      : Text(
-          message,
-          style: const TextStyle(
-            color: Color(0xFFA3161A),
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-          ),
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                RegistrationIcons.error,
+                color: Color(0xFFA3161A),
+                size: 22,
+                weight: 500,
+                opticalSize: 24,
+                fill: 1,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Color(0xFFA3161A),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  height: 1.35,
+                ),
+              ),
+            ),
+          ],
         );
   Widget field(
     String key,
     String title,
-    String help,
+    RegistrationHelp help,
     Map<String, String> errors, {
     String? hint,
     Widget? after,
@@ -150,21 +171,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       ),
                     ),
             ),
-            Tooltip(
-              message: help,
-              triggerMode: TooltipTriggerMode.tap,
-              child: const SizedBox(
-                width: 44,
-                height: 24,
-                child: Icon(
-                  RegistrationIcons.info,
-                  color: leaf,
-                  size: 20,
-                  weight: 500,
-                  opticalSize: 24,
-                ),
-              ),
-            ),
+            help,
           ],
         ),
         const SizedBox(height: 8),
@@ -404,9 +411,14 @@ class _RegistrationPageState extends State<RegistrationPage> {
               field(
                 'full_name',
                 'Nombre completo',
-                role == 'SUPERVISOR'
-                    ? 'Para qué sirve: Saber quién es usted. Así lo ven las demás personas de sus fincas. Qué acepta: Su nombre y sus apellidos, de 3 a 100 letras. Ejemplo: Laura Méndez'
-                    : 'Para qué sirve: Saber quién es usted. Así lo ven el supervisor y las demás personas de la finca. Qué acepta: Su nombre y sus apellidos, de 3 a 100 letras. Ejemplo: Carlos Ramírez',
+                RegistrationHelp(
+                  title: 'Nombre completo',
+                  purpose: role == 'SUPERVISOR'
+                      ? 'Saber quién es usted. Así lo ven las demás personas de sus fincas.'
+                      : 'Saber quién es usted. Así lo ven el supervisor y las demás personas de la finca.',
+                  accepts: 'Su nombre y sus apellidos, de 3 a 100 letras.',
+                  example: role == 'SUPERVISOR' ? 'Laura Méndez' : 'Carlos Ramírez',
+                ),
                 state.errors,
                 hint: 'Su nombre y sus apellidos, como quiere que aparezcan en la app.',
               ),
@@ -414,7 +426,12 @@ class _RegistrationPageState extends State<RegistrationPage> {
               field(
                 'username',
                 'Nombre de usuario',
-                'Es el nombre con el que entra a la app. No tiene que ser su nombre real. De 4 a 20 caracteres: letras sin tilde, números, punto (.) y guion bajo (_). Sin espacios. No puede ser igual al de otra persona. «Carlos» y «carlos» cuentan como el mismo usuario.',
+                const RegistrationHelp(
+                  title: 'Nombre de usuario',
+                  purpose: 'Es el nombre con el que entra a la app. No tiene que ser su nombre real.',
+                  accepts: 'De 4 a 20 caracteres: letras sin tilde, números, punto (.) y guion bajo (_). Sin espacios. No puede ser igual al de otra persona. «Carlos» y «carlos» cuentan como el mismo usuario.',
+                  example: 'carlos.ramirez o carlos_r58',
+                ),
                 state.errors,
                 hint: 'Con este usuario va a entrar a la app. Anótelo en un lugar seguro.',
                 after: rules(
@@ -437,7 +454,12 @@ class _RegistrationPageState extends State<RegistrationPage> {
               field(
                 'password',
                 'Contraseña',
-                'Proteger su cuenta para que nadie más entre. De 8 a 64 caracteres, con una mayúscula, una minúscula, un número y un carácter especial. Ejemplo: Uva-Isabella7 (invente una suya).',
+                const RegistrationHelp(
+                  title: 'Contraseña',
+                  purpose: 'Proteger su cuenta para que nadie más entre.',
+                  accepts: 'De 8 a 64 caracteres, con una mayúscula, una minúscula, un número y un carácter especial.',
+                  example: 'Uva-Isabella7 (invente una suya).',
+                ),
                 state.errors,
                 after: rules([
                   'Entre 8 y 64 caracteres',
@@ -450,7 +472,12 @@ class _RegistrationPageState extends State<RegistrationPage> {
               field(
                 'confirm_password',
                 'Confirmar contraseña',
-                'Comprobar que escribió bien la contraseña. Exactamente la misma contraseña del campo anterior.',
+                const RegistrationHelp(
+                  title: 'Confirmar contraseña',
+                  purpose: 'Comprobar que escribió bien la contraseña.',
+                  accepts: 'Exactamente la misma contraseña del campo anterior.',
+                  example: 'Si arriba escribió Uva-Isabella7, aquí también.',
+                ),
                 state.errors,
                 hint: 'Escriba otra vez la misma contraseña, para comprobar que quedó bien.',
               ),
@@ -458,7 +485,12 @@ class _RegistrationPageState extends State<RegistrationPage> {
               field(
                 'email',
                 'Correo electrónico (opcional, recomendado)',
-                'Recibir los avisos de la app, recuperar su contraseña sin ayuda y recibir el código de la verificación en dos pasos, que protege más su cuenta. Un correo que usted revise: lleva @ y un punto, sin espacios. Es opcional.',
+                const RegistrationHelp(
+                  title: 'Correo electrónico',
+                  purpose: 'Recibir los avisos de la app, recuperar su contraseña sin ayuda y recibir el código de la verificación en dos pasos, que protege más su cuenta.',
+                  accepts: 'Un correo que usted revise: lleva @ y un punto, sin espacios. Es opcional.',
+                  example: 'carlos.ramirez@correo.com',
+                ),
                 state.errors,
                 after: Container(
                   padding: const EdgeInsets.all(16),
@@ -477,8 +509,18 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       ),
                       SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          'Le recomendamos escribir un correo. Con él le llegan las notificaciones de la app, puede recuperar su contraseña usted mismo y puede recibir el código de la verificación en dos pasos, que protege más su cuenta. Si no tiene correo, puede seguir sin él y agregarlo después en Mi perfil.',
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: 'Le recomendamos escribir un correo.',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
+                              TextSpan(
+                                text: ' Con él le llegan las notificaciones de la app, puede recuperar su contraseña usted mismo y puede recibir el código de la verificación en dos pasos, que protege más su cuenta. Si no tiene correo, puede seguir sin él y agregarlo después en Mi perfil.',
+                              ),
+                            ],
+                          ),
                           style: TextStyle(
                             fontSize: 17,
                             height: 1.4,
@@ -491,9 +533,23 @@ class _RegistrationPageState extends State<RegistrationPage> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                '¿Cómo va a usar NutrI-PlantA?',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              Row(
+                children: [
+                  const Flexible(
+                    child: Text(
+                      '¿Cómo va a usar NutrI-PlantA?',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  RegistrationHelp(
+                    title: '¿Cómo va a usar NutrI-PlantA?',
+                    purpose: 'Mostrarle las pantallas que necesita.',
+                    accepts: 'Agricultor: diagnostica hojas en las fincas donde lo inviten. Supervisor: además administra fincas, cultivos y agricultores.',
+                    example: role == 'SUPERVISOR'
+                        ? 'Si va a registrar fincas e invitar agricultores, elija Supervisor.'
+                        : 'Si solo va a tomar fotos de hojas, elija Agricultor.',
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               option(

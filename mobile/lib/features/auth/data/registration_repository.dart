@@ -16,7 +16,9 @@ class RegistrationInput {
   final bool accepted;
   Map<String, String> validate() {
     final errors = <String, String>{};
-    if (fullName.trim().length < 3 || fullName.trim().length > 100) {
+    // Pydantic cuenta puntos de código, no unidades UTF-16.
+    final fullNameLength = fullName.trim().runes.length;
+    if (fullNameLength < 3 || fullNameLength > 100) {
       errors['full_name'] =
           'Escriba su nombre completo, entre 3 y 100 caracteres.';
     }
@@ -31,7 +33,7 @@ class RegistrationInput {
       errors['confirm_password'] = 'Las contraseñas no coinciden.';
     }
     if (email.isNotEmpty &&
-        (email.length > 100 ||
+        (email.runes.length > 100 ||
             !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email))) {
       errors['email'] =
           'El correo electrónico ingresado no tiene un formato válido.';
@@ -44,7 +46,7 @@ class RegistrationInput {
   }
 
   List<bool> get passwordRules => [
-    password.length >= 8 && password.length <= 64,
+    password.runes.length >= 8 && password.runes.length <= 64,
     RegExp('[A-Z]').hasMatch(password) && RegExp('[a-z]').hasMatch(password),
     RegExp('[0-9]').hasMatch(password),
     RegExp(r'[^\p{L}\p{N}\s]', unicode: true).hasMatch(password),
