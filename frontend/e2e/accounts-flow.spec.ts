@@ -75,6 +75,8 @@ test('un administrador aprueba y rechaza cuentas de investigador', async ({ page
   await expect(visitor).toHaveURL(/\/inicio$/)
   await expect(visitor.getByRole('heading', { name: /, María$/ })).toBeVisible()
   await visitor.getByRole('button', { name: 'Cerrar sesión' }).click()
+  // Se espera a que el cierre termine: si no, la sesión sigue viva al abrir /login.
+  await expect(visitor.getByText('La sesión ha finalizado correctamente.')).toBeVisible()
   await login(visitor, toReject)
   await expect(visitor.getByText('La cuenta no se encuentra disponible.')).toBeVisible()
   await other.close()

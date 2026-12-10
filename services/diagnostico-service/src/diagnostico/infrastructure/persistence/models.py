@@ -7,7 +7,7 @@ No deben ser importados por el dominio — solo por infrastructure.
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, Float, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -17,20 +17,68 @@ class DiagnosticoBase(DeclarativeBase):
     pass
 
 
+class FincaModel(DiagnosticoBase):
+    """Tabla diagnostico.fincas (HU_NTP_07)."""
+
+    __tablename__ = "fincas"
+    __table_args__ = {"schema": "diagnostico"}
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(100), nullable=False)
+    ubicacion: Mapped[str] = mapped_column(String(200), nullable=False)
+    descripcion: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class FincaMiembroModel(DiagnosticoBase):
+    """Personas de una finca: supervisores y agricultores (muchos a muchos, HU_NTP_07 T1)."""
+
+    __tablename__ = "finca_miembros"
+    __table_args__ = {"schema": "diagnostico"}
+
+    finca_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("diagnostico.fincas.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    rol: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CatalogoModel(DiagnosticoBase):
+    """Listas del formulario de cultivo (HU_NTP_11 T2), sembradas por migración."""
+
+    __tablename__ = "catalogo"
+    __table_args__ = {"schema": "diagnostico"}
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tipo: Mapped[str] = mapped_column(String(16), nullable=False)
+    nombre: Mapped[str] = mapped_column(String(80), nullable=False)
+    orden: Mapped[int] = mapped_column(Integer, nullable=False)
+    activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
 class CultivoModel(DiagnosticoBase):
-    """Tabla diagnostico.cultivos."""
+    """Tabla diagnostico.cultivos (HU_NTP_11). Cada cultivo pertenece a una finca."""
 
     __tablename__ = "cultivos"
     __table_args__ = {"schema": "diagnostico"}
 
     id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
-    user_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
-    nombre_finca: Mapped[str] = mapped_column(String(255), nullable=False)
-    variedad: Mapped[str] = mapped_column(String(100), nullable=False)
-    vereda: Mapped[str] = mapped_column(String(255), nullable=False, default="")
-    fila: Mapped[str] = mapped_column(String(100), nullable=False, default="")
-    subparcela: Mapped[str] = mapped_column(String(100), nullable=False, default="")
-    notas: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    finca_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("diagnostico.fincas.id", ondelete="RESTRICT"), nullable=False
+    )
+    lote: Mapped[str] = mapped_column(String(50), nullable=False)
+    surco_inicial: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    surco_final: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    nombre_cultivo_id: Mapped[int] = mapped_column(Integer, ForeignKey("diagnostico.catalogo.id"), nullable=False)
+    variedad_id: Mapped[int] = mapped_column(Integer, ForeignKey("diagnostico.catalogo.id"), nullable=False)
+    suelo_id: Mapped[int] = mapped_column(Integer, ForeignKey("diagnostico.catalogo.id"), nullable=False)
+    etapa_id: Mapped[int] = mapped_column(Integer, ForeignKey("diagnostico.catalogo.id"), nullable=False)
+    edad_meses: Mapped[int] = mapped_column(Integer, nullable=False)
+    observaciones: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_by: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 

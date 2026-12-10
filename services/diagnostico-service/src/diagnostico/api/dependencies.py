@@ -41,3 +41,26 @@ async def get_current_user_id(
 
 # Singleton a nivel de módulo — evita B008
 CURRENT_USER_ID = Depends(get_current_user_id)
+
+
+class Claims:
+    """Quién hace la petición, según el token (el rol se revisa también en el gateway)."""
+
+    def __init__(self, user_id: UUID, role: str) -> None:
+        self.user_id = user_id
+        self.role = role
+
+
+async def get_claims(authorization: str = Header(..., alias="Authorization")) -> Claims:
+    if not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Token no proporcionado")
+    try:
+        payload = pyjwt.decode(authorization.removeprefix("Bearer "), _get_jwt_secret(), algorithms=["HS256"])
+        return Claims(UUID(str(payload["sub"])), str(payload.get("role") or ""))
+    except pyjwt.ExpiredSignatureError as err:
+        raise HTTPException(status_code=401, detail="Token expirado") from err
+    except (pyjwt.InvalidTokenError, KeyError, ValueError) as err:
+        raise HTTPException(status_code=401, detail="Token inválido") from err
+
+
+CLAIMS = Depends(get_claims)

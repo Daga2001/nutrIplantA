@@ -53,7 +53,22 @@ PUBLIC_PATHS = {
 ROLE_REQUIRED: dict[str, str] = {
     "/api/v1/investigador": "INVESTIGADOR",
     "/api/v1/admin": "ADMIN",
+    # HU_NTP_07 a HU_NTP_14: fincas y cultivos son del supervisor (se revisa también en el servicio).
+    "/api/v1/fincas": "SUPERVISOR",
+    "/api/v1/cultivos": "SUPERVISOR",
 }
+DIAGNOSTICO_PREFIXES = ("/api/v1/diagnostico", "/api/v1/cultivos", "/api/v1/fincas", "/api/v1/catalogos")
+
+
+def _forbidden_message(path: str, method: str) -> str:
+    """Textos del backlog para fincas y cultivos; el texto general para lo demás."""
+    if path.startswith(("/api/v1/fincas", "/api/v1/cultivos")):
+        if method == "POST" and path.rstrip("/") == "/api/v1/fincas":
+            return "No posee permisos para registrar fincas."
+        if method == "GET":
+            return "No posee permisos para consultar esta información."
+        return "No posee permisos para administrar esta finca."
+    return "No tiene permisos para acceder a esta sección"
 
 
 # ============================================================
@@ -131,7 +146,7 @@ def _is_public(path: str) -> bool:
 def _required_role(path: str) -> str | None:
     """Retorna el rol requerido para el path, o None si no aplica."""
     for prefix, role in ROLE_REQUIRED.items():
-        if path.startswith(prefix):
+        if path == prefix or path.startswith(prefix + "/"):
             return role
     return None
 
@@ -153,7 +168,7 @@ def _get_target_url(path: str) -> str:
     """Determinar el servicio destino según el path."""
     if path.startswith("/api/v1/auth"):
         return AUTH_SERVICE_URL
-    if path.startswith("/api/v1/diagnostico") or path.startswith("/api/v1/cultivos"):
+    if any(path == p or path.startswith(p + "/") for p in DIAGNOSTICO_PREFIXES):
         return DIAGNOSTICO_SERVICE_URL
     return AUTH_SERVICE_URL
 
@@ -231,7 +246,7 @@ async def auth_middleware(request: Request, call_next) -> Response:  # type: ign
     if required and payload.get("role") != required:
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
-            content={"error": "forbidden", "message": "No tiene permisos para acceder a esta sección"},
+            content={"error": "forbidden", "message": _forbidden_message(path, request.method)},
         )
 
     # Añadir headers internos con datos del usuario

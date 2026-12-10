@@ -9,16 +9,18 @@ from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from diagnostico.api.routes.cultivo_routes import _get_cultivo_service
-from diagnostico.api.routes.cultivo_routes import router as cultivo_router
+from diagnostico.api.finca_errors import falla_de, finca_error, validation_error
 from diagnostico.api.routes.diagnostico_routes import (
     _get_diagnostico_service,
     _get_plan_service,
 )
 from diagnostico.api.routes.diagnostico_routes import router as diagnostico_router
+from diagnostico.api.routes.finca_routes import get_finca_service
+from diagnostico.api.routes.finca_routes import router as finca_router
 from diagnostico.api.routes.internal_notification_routes import router as internal_router
 from diagnostico.config import Settings, get_settings
 from diagnostico.domain.exceptions import (
@@ -29,8 +31,9 @@ from diagnostico.domain.exceptions import (
     PlantaEnfermaError,
     RecordatorioNotFoundError,
 )
-from diagnostico.domain.services.cultivo_service import CultivoService
+from diagnostico.domain.exceptions.fincas import FincaError
 from diagnostico.domain.services.diagnostico_service import DiagnosticoService
+from diagnostico.domain.services.finca_service import FincaService
 from diagnostico.domain.services.plan_abono_service import PlanAbonoService
 from diagnostico.infrastructure.notifications.code_providers import (
     DevOutboxProvider,
@@ -40,12 +43,10 @@ from diagnostico.infrastructure.persistence.database import (
     create_engine,
     create_session_factory,
 )
-from diagnostico.infrastructure.persistence.postgres_cultivo_repository import (
-    PostgresCultivoRepository,
-)
 from diagnostico.infrastructure.persistence.postgres_diagnostico_repository import (
     PostgresDiagnosticoRepository,
 )
+from diagnostico.infrastructure.persistence.postgres_finca_repository import PostgresFincaRepository
 from diagnostico.infrastructure.persistence.postgres_plan_abono_repository import (
     PostgresPlanAbonoRepository,
     PostgresRecordatorioRepository,
@@ -80,6 +81,8 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     async with _get_session_factory()() as session:
         try:
             yield session
+            # Una petición, una transacción: se confirma solo si todo salió bien.
+            await session.commit()
         except Exception:
             await session.rollback()
             raise
@@ -89,17 +92,16 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
 # Singleton a nivel de módulo — evita B008
 DB_SESSION = Depends(get_db_session)
 
-async def get_cultivo_svc(
-    session: AsyncSession = DB_SESSION,
-) -> CultivoService:
-    return CultivoService(PostgresCultivoRepository(session))
+async def get_finca_svc(session: AsyncSession = DB_SESSION) -> FincaService:
+    return FincaService(PostgresFincaRepository(session))
+
 
 async def get_diagnostico_svc(
     session: AsyncSession = DB_SESSION,
 ) -> DiagnosticoService:
     return DiagnosticoService(
         PostgresDiagnosticoRepository(session),
-        PostgresCultivoRepository(session),
+        PostgresFincaRepository(session),
         _get_vision_provider(),
     )
 
@@ -145,8 +147,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     logger.info("diagnostico-service iniciando con PostgreSQL...")
 
-    app.dependency_overrides[_get_cultivo_service] = get_cultivo_svc
     app.dependency_overrides[_get_diagnostico_service] = get_diagnostico_svc
+    app.dependency_overrides[get_finca_service] = get_finca_svc
     app.dependency_overrides[_get_plan_service] = get_plan_svc
 
     yield
@@ -194,20 +196,32 @@ async def planta_enferma(request: Request, exc: PlantaEnfermaError) -> JSONRespo
 async def domain_error(request: Request, exc: DiagnosticoDomainError) -> JSONResponse:
     return JSONResponse(status_code=400, content={"error": "domain_error", "message": exc.message})
 
+app.add_exception_handler(FincaError, finca_error)  # type: ignore[arg-type]
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation(request: Request, exc: RequestValidationError) -> JSONResponse:
+    response = validation_error(request, exc)
+    if response is not None:
+        return response
+    return JSONResponse(status_code=422, content={"error": "validation_error", "message": "Datos inválidos"})
+
+
 @app.exception_handler(Exception)
 async def internal_error(request: Request, exc: Exception) -> JSONResponse:
-    logger.error("Error no manejado: %s", exc, exc_info=True)
+    # Solo el tipo: los datos de la petición no van al log.
+    logger.error("Error no manejado: %s", type(exc).__name__)
     return JSONResponse(
         status_code=500,
-        content={"error": "internal_error", "message": "Error interno. Intente más tarde"},
+        content={"error": "internal_error", "message": falla_de(request) or "Error interno. Intente más tarde"},
     )
 
 # ============================================================
 # Routers
 # ============================================================
-app.include_router(cultivo_router)
 app.include_router(diagnostico_router)
 app.include_router(internal_router)
+app.include_router(finca_router)
 
 @app.get("/api/v1/diagnostico/health", tags=["health"])
 async def health() -> dict[str, str]:
