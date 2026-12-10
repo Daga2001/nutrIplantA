@@ -14,12 +14,21 @@ dependencies = [
     # Base de datos
     "sqlalchemy[asyncio]==2.0.36",
     "asyncpg==0.30.0",
+    "psycopg[binary]==3.3.9",
+    "procrastinate==3.12.0",
     "psycopg2-binary==2.9.10",
     # Migraciones
     "alembic==1.14.0",
     # Seguridad
     "pyjwt==2.10.1",
     "pwdlib[argon2]==0.2.1",
+    # Segundo paso: app de códigos (TOTP) y clave cifrada
+    "pyotp==2.9.0",
+    # Código QR de la app de códigos (HU_NTP_05 A5), sin dependencias.
+    "segno==1.6.6",
+    "cryptography>=44",
+    # Petición interna a diagnostico-service para enviar códigos
+    "httpx==0.28.1",
     # DI
     "dependency-injector==4.43.0",
     # Logging estructurado
@@ -94,6 +103,7 @@ python_files = "test_*.py"
 python_classes = "Test*"
 python_functions = "test_*"
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = [
     "--strict-markers",
     "--tb=short",

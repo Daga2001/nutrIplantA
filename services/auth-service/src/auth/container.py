@@ -9,7 +9,6 @@ from dependency_injector import containers, providers
 
 from auth.config import Settings
 from auth.domain.services.auth_service import AuthService
-from auth.domain.services.session_service import SessionService
 from auth.domain.services.token_service import TokenService
 from auth.infrastructure.persistence.database import (
     create_engine,
@@ -71,11 +70,3 @@ class Container(containers.DeclarativeContainer):
         # user_repository se inyecta en cada request via dependencies.py
     )
 
-    session_service = providers.Factory(
-        SessionService,
-        auth_service=auth_service,
-        token_service=token_service,
-        refresh_token_repo=refresh_token_repository,
-        user_repository=user_repository,
-        refresh_token_expire_days=config.provided.jwt_refresh_token_expire_days,
-    )

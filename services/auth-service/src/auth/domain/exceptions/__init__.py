@@ -23,12 +23,11 @@ class EmailAlreadyRegisteredError(AuthDomainError):
         self.email = email
 
 
-class InvalidCredentialsError(AuthDomainError):
-    """Email o contraseña incorrectos. Mensaje genérico para no permitir
-    enumeración de usuarios."""
+class UsernameAlreadyRegisteredError(AuthDomainError):
+    """Nombre de usuario ocupado, sin exponer los datos de la otra cuenta."""
 
     def __init__(self) -> None:
-        super().__init__("Credenciales inválidas")
+        super().__init__("Ese nombre de usuario ya lo tiene otra persona. Pruebe con otro, por ejemplo carlos.ramirez.")
 
 
 class UserNotFoundError(AuthDomainError):
@@ -37,21 +36,3 @@ class UserNotFoundError(AuthDomainError):
     def __init__(self, identifier: str) -> None:
         super().__init__(f"Usuario no encontrado: {identifier}")
         self.identifier = identifier
-
-
-class UserNotApprovedError(AuthDomainError):
-    """El usuario existe pero no ha sido aprobado por un administrador."""
-
-    def __init__(self) -> None:
-        super().__init__(
-            "Su cuenta aún no ha sido aprobada. Contacte al administrador"
-        )
-
-
-class UserDeactivatedError(AuthDomainError):
-    """La cuenta ha sido desactivada por un administrador."""
-
-    def __init__(self) -> None:
-        super().__init__(
-            "Esta cuenta ha sido desactivada. Contacte al administrador"
-        )

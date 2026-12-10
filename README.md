@@ -20,7 +20,7 @@ nutrI-plantA permite a agricultores e investigadores analizar fotografías de ho
 
 ## Arquitectura
 
-Monorepo con microservicios independientes, API Gateway como punto único de entrada, almacenamiento de imágenes en MinIO y frontend SPA en React.
+Monorepo con microservicios independientes, API Gateway como punto único de entrada, almacenamiento de imágenes en Garage (ADR-07) y frontend SPA en React.
 
 ```
 Internet / Navegador
@@ -31,7 +31,7 @@ auth-service  diagnostico-service
              
         ↘         ↙
        PostgreSQL 
-       MinIO      
+       Garage     
 ```
 
 Documentos de referencia:
@@ -51,7 +51,7 @@ Documentos de referencia:
 | Framework API | FastAPI ≥0.115 + Uvicorn |
 | ORM | SQLAlchemy 2 async + Alembic |
 | Autenticación | PyJWT + pwdlib (Argon2id) |
-| Storage | miniopy-async (MinIO) |
+| Storage | boto3 (API S3 de Garage), Pillow y piexif para las fotos |
 | Base de datos | PostgreSQL 16 (asyncpg + psycopg2) |
 | Inyección de dependencias | dependency-injector |
 
@@ -70,7 +70,7 @@ Documentos de referencia:
 | Componente | Tecnología |
 |---|---|
 | Orquestación local | Docker Compose v2 |
-| Object storage | MinIO 2024-12 |
+| Object storage | Garage v2.6.0 (sin puertos publicados) |
 | Servidor web (prod) | Nginx alpine |
 | CI/CD | GitHub Actions + Qodo |
 
@@ -102,7 +102,10 @@ Edita `.env` y cambia los valores marcados como `CHANGEME`:
 ```env
 POSTGRES_PASSWORD=CHANGEME
 JWT_SECRET_KEY=CHANGEME_min32chars
-MINIO_ROOT_PASSWORD=CHANGEME
+GARAGE_RPC_SECRET=CHANGEME            # openssl rand -hex 32
+GARAGE_ADMIN_TOKEN=CHANGEME           # openssl rand -base64 32
+GARAGE_ACCESS_KEY_ID=GK...            # echo "GK$(openssl rand -hex 12)"
+GARAGE_SECRET_ACCESS_KEY=CHANGEME     # openssl rand -hex 32
 ```
 
 ### 3. Construir las imágenes Docker
@@ -135,7 +138,7 @@ Debes ver todos los servicios en estado `Up (healthy)`:
 | nutriplanta-auth 
 | nutriplanta-diagnostico 
 | nutriplanta-postgres 
-| nutriplanta-minio 
+| nutriplanta-garage (sin puerto publicado) 
 
 ### 6. Verificar endpoints de salud
 
@@ -167,12 +170,20 @@ docker exec -it nutriplanta-postgres psql -U nutriplanta -d nutriplanta \
   -c "UPDATE auth.users SET status='APROBADO', role='ADMIN' WHERE email='admin@tudominio.com';"
 ```
 
-### 9. Acceder a la consola de MinIO
+### 9. Banco de imágenes en Garage
 
-Abre: **http://localhost:9001**
+Garage no publica puertos (DAS 4.6): solo el diagnostico-service llega a él por la
+red interna. Al arrancar crea solo la llave y el bucket con `GARAGE_ACCESS_KEY_ID`,
+`GARAGE_SECRET_ACCESS_KEY` y `GARAGE_DATASET_BUCKET`. Para revisar su estado:
 
-- Usuario: `minioadmin`
-- Contraseña: valor de `MINIO_ROOT_PASSWORD` en `.env`
+```bash
+docker exec nutriplanta-garage /garage status
+docker exec nutriplanta-garage /garage bucket info dataset
+```
+
+Riesgo R8 del DAS: las fotos de campo no se repiten y todavía no hay una copia de
+seguridad definida. Garage habla la API S3, así que se pueden copiar desde la red
+interna con la misma llave (por ejemplo, con rclone).
 
 ## Comandos útiles
 
@@ -225,7 +236,7 @@ nutrIplantA/
 ├── gateway/                # API Gateway — proxy JWT + routing
 ├── services/
 │   ├── auth-service/       # Registro, login, refresh tokens, admin
-│   └── diagnostico-service/# Cultivos, diagnósticos, planes, MinIO
+│   └── diagnostico-service/# Fincas, cultivos, banco de imágenes (Garage), diagnósticos
 ├── frontend/               # React + Vite + Tailwind CSS
 ├── docker-compose.yml
 ├── .env.example

@@ -31,6 +31,11 @@ class IRefreshTokenRepository(ABC):
         ...
 
     @abstractmethod
+    async def find_child(self, parent_jti: UUID) -> RefreshToken | None:
+        """Token creado al rotar el indicado (para la tolerancia de 30 s)."""
+        ...
+
+    @abstractmethod
     async def find_active_by_user(self, user_id: UUID) -> list[RefreshToken]:
         """Listar todos los tokens activos de un usuario."""
         ...

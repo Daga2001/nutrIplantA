@@ -36,11 +36,21 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = Field(default=15, ge=1, le=60)
     jwt_refresh_token_expire_days: int = Field(default=7, ge=1, le=30)
 
+    # --- Segundo paso (HU_NTP_02 A2) ---
+    # Conexión privada con diagnostico-service, que envía correos y SMS (ADR-12).
+    diagnostico_internal_url: str | None = Field(default=None)
+    internal_api_token: str | None = Field(default=None, min_length=32)
+    # Clave Fernet para cifrar la clave de la app de códigos.
+    totp_encryption_key: str | None = Field(default=None)
+    # --- Recuperar la contraseña (HU_NTP_03) ---
+    # Dirección pública de la web: el enlace del correo abre su página «Crear contraseña nueva».
+    public_web_url: str = Field(default="http://localhost:3000")
+
     @property
     def database_url(self) -> str:
         """URL de conexión async a PostgreSQL."""
         return (
-            f"postgresql+asyncpg://{self.postgres_user}:{self.postgres_password}"
+            f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
             f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
         )
 

@@ -1,226 +1,121 @@
-"""Tests unitarios del SessionService: login, logout y refresh."""
+"""Pruebas unitarias del SessionService: duración, rotación, tolerancia de 30 s y cierre."""
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 
-from auth.domain.exceptions import InvalidCredentialsError, UserNotApprovedError
 from auth.domain.exceptions.token_exceptions import (
     InvalidRefreshTokenError,
     TokenReuseDetectedError,
 )
-from auth.domain.models.refresh_token import RefreshToken
-from auth.domain.models.user import User, UserRole
-from auth.domain.services.auth_service import AuthService
+from auth.domain.models.user import User, UserRole, UserStatus
 from auth.domain.services.session_service import SessionService
 from auth.domain.services.token_service import TokenService
 from auth.infrastructure.persistence.in_memory_refresh_token_repository import (
     InMemoryRefreshTokenRepository,
 )
-from auth.infrastructure.persistence.in_memory_user_repository import (
-    InMemoryUserRepository,
-)
-
-TEST_SECRET = "s" * 64
+from auth.infrastructure.persistence.in_memory_user_repository import InMemoryUserRepository
 
 
-@pytest.fixture
-def token_service() -> TokenService:
-    return TokenService(secret_key=TEST_SECRET)
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime.now(UTC)
 
-
-@pytest.fixture
-def rt_repo() -> InMemoryRefreshTokenRepository:
-    return InMemoryRefreshTokenRepository()
+    def __call__(self) -> datetime:
+        return self.now
 
 
 @pytest.fixture
-def user_repo() -> InMemoryUserRepository:
-    return InMemoryUserRepository()
+def parts():
+    users = InMemoryUserRepository()
+    tokens = InMemoryRefreshTokenRepository()
+    clock = Clock()
+    service = SessionService(TokenService("s" * 64), tokens, users, clock=clock)
+    return service, users, tokens, clock
 
 
-@pytest.fixture
-def session_service(
-    fake_hasher,
-    token_service: TokenService,
-    rt_repo: InMemoryRefreshTokenRepository,
-    user_repo: InMemoryUserRepository,
-) -> SessionService:
-    auth_svc = AuthService(user_repo, fake_hasher)
-    return SessionService(
-        auth_service=auth_svc,
-        token_service=token_service,
-        refresh_token_repo=rt_repo,
-        user_repo=user_repo,
-    )
+async def make_user(users, role=UserRole.AGRICULTOR) -> User:
+    return await users.save(User(email=None, full_name="Carlos", password_hash="x", username="carlos",
+                                 role=role, status=UserStatus.APROBADO))
 
 
-@pytest.fixture
-async def approved_user(user_repo: InMemoryUserRepository, fake_hasher) -> User:
-    """Usuario aprobado y persistido en el repo."""
-    from auth.domain.services.auth_service import AuthService
-    svc = AuthService(user_repo, fake_hasher)
-    user = await svc.register("user@test.com", "Usuario Test", "MiP@ssw0rd!")
-    user.approve(UserRole.AGRICULTOR)
-    await user_repo.save(user)
-    return user
+@pytest.mark.asyncio
+@pytest.mark.parametrize("role,remember,days", [
+    (UserRole.AGRICULTOR, False, 7),
+    (UserRole.AGRICULTOR, True, 30),
+    (UserRole.INVESTIGADOR, True, 30),
+    (UserRole.ADMIN, True, 7),
+])
+async def test_duracion_segun_recordarme_y_rol(parts, role, remember, days):
+    service, users, _, _ = parts
+    session = await service.issue(await make_user(users, role), remember)
+    left = session.refresh_expires_at - datetime.now(UTC)
+    assert timedelta(days=days) - timedelta(minutes=1) < left <= timedelta(days=days)
 
 
-class TestSessionServiceLogin:
-    """Comportamiento del login."""
-
-    @pytest.mark.asyncio
-    async def test_login_exitoso_devuelve_access_y_refresh(
-        self, session_service: SessionService, approved_user: User
-    ) -> None:
-        access, refresh = await session_service.login("user@test.com", "MiP@ssw0rd!")
-
-        assert isinstance(access, str)
-        assert len(access) > 50
-        assert isinstance(refresh, RefreshToken)
-        assert refresh.is_valid
-
-    @pytest.mark.asyncio
-    async def test_login_persiste_refresh_token(
-        self,
-        session_service: SessionService,
-        rt_repo: InMemoryRefreshTokenRepository,
-        approved_user: User,
-    ) -> None:
-        _, refresh = await session_service.login("user@test.com", "MiP@ssw0rd!")
-
-        stored = await rt_repo.find_by_jti(refresh.jti)
-        assert stored is not None
-        assert stored.user_id == approved_user.id
-
-    @pytest.mark.asyncio
-    async def test_login_falla_con_credenciales_invalidas(
-        self, session_service: SessionService
-    ) -> None:
-        with pytest.raises(InvalidCredentialsError):
-            await session_service.login("noexiste@test.com", "MiP@ssw0rd!")
-
-    @pytest.mark.asyncio
-    async def test_login_falla_si_usuario_pendiente(
-        self,
-        session_service: SessionService,
-        user_repo: InMemoryUserRepository,
-        fake_hasher,
-    ) -> None:
-        from auth.domain.services.auth_service import AuthService
-        svc = AuthService(user_repo, fake_hasher)
-        await svc.register("pendiente@test.com", "Pendiente", "MiP@ssw0rd!")
-        # Sin aprobar
-
-        with pytest.raises(UserNotApprovedError):
-            await session_service.login("pendiente@test.com", "MiP@ssw0rd!")
+@pytest.mark.asyncio
+async def test_rotacion_obligatoria_conserva_recordarme(parts):
+    service, users, tokens, _ = parts
+    first = await service.issue(await make_user(users), True)
+    second = await service.refresh(uuid_of(first.refresh_token))
+    assert second.refresh_token != first.refresh_token
+    assert second.remember is True
+    assert (await tokens.find_by_jti(uuid_of(first.refresh_token))).is_revoked
 
 
-class TestSessionServiceLogout:
-    """Comportamiento del logout."""
-
-    @pytest.mark.asyncio
-    async def test_logout_revoca_refresh_token(
-        self,
-        session_service: SessionService,
-        rt_repo: InMemoryRefreshTokenRepository,
-        approved_user: User,
-    ) -> None:
-        _, refresh = await session_service.login("user@test.com", "MiP@ssw0rd!")
-
-        await session_service.logout(refresh.jti)
-
-        stored = await rt_repo.find_by_jti(refresh.jti)
-        assert stored is not None
-        assert stored.is_revoked
-
-    @pytest.mark.asyncio
-    async def test_logout_es_idempotente(
-        self, session_service: SessionService, approved_user: User
-    ) -> None:
-        """Hacer logout dos veces no falla."""
-        _, refresh = await session_service.login("user@test.com", "MiP@ssw0rd!")
-
-        await session_service.logout(refresh.jti)
-        await session_service.logout(refresh.jti)  # No debe lanzar
-
-    @pytest.mark.asyncio
-    async def test_logout_con_jti_inexistente_no_falla(
-        self, session_service: SessionService
-    ) -> None:
-        await session_service.logout(uuid4())  # No debe lanzar
+@pytest.mark.asyncio
+async def test_tolerancia_de_30_segundos_devuelve_el_mismo_token_hijo(parts):
+    service, users, tokens, clock = parts
+    first = await service.issue(await make_user(users), False)
+    second = await service.refresh(uuid_of(first.refresh_token))
+    clock.now = datetime.now(UTC) + timedelta(seconds=20)
+    retry = await service.refresh(uuid_of(first.refresh_token))
+    assert retry.refresh_token == second.refresh_token
+    assert not (await tokens.find_by_jti(uuid_of(second.refresh_token))).is_revoked
 
 
-class TestSessionServiceRefresh:
-    """Comportamiento del refresh de tokens."""
+@pytest.mark.asyncio
+async def test_reuso_despues_de_30_segundos_cierra_todas_las_sesiones(parts):
+    service, users, tokens, clock = parts
+    user = await make_user(users)
+    first = await service.issue(user, False)
+    other_device = await service.issue(user, False)
+    await service.refresh(uuid_of(first.refresh_token))
+    clock.now = datetime.now(UTC) + timedelta(seconds=31)
+    with pytest.raises(TokenReuseDetectedError):
+        await service.refresh(uuid_of(first.refresh_token))
+    assert (await tokens.find_by_jti(uuid_of(other_device.refresh_token))).is_revoked
 
-    @pytest.mark.asyncio
-    async def test_refresh_valido_rota_el_token(
-        self,
-        session_service: SessionService,
-        rt_repo: InMemoryRefreshTokenRepository,
-        approved_user: User,
-    ) -> None:
-        _, refresh_original = await session_service.login("user@test.com", "MiP@ssw0rd!")
 
-        new_access, new_refresh = await session_service.refresh(refresh_original.jti)
+@pytest.mark.asyncio
+async def test_token_cerrado_con_logout_no_es_reuso(parts):
+    service, users, _, _ = parts
+    session = await service.issue(await make_user(users), False)
+    await service.logout(uuid_of(session.refresh_token))
+    await service.logout(uuid_of(session.refresh_token))
+    with pytest.raises(InvalidRefreshTokenError):
+        await service.refresh(uuid_of(session.refresh_token))
 
-        # Token original debe estar revocado
-        original_stored = await rt_repo.find_by_jti(refresh_original.jti)
-        assert original_stored is not None
-        assert original_stored.is_revoked
 
-        # Nuevo token debe estar activo y ser hijo del original
-        assert new_refresh.is_valid
-        assert new_refresh.parent_jti == refresh_original.jti
-        assert isinstance(new_access, str)
+@pytest.mark.asyncio
+async def test_token_desconocido(parts):
+    service, *_ = parts
+    with pytest.raises(InvalidRefreshTokenError):
+        await service.refresh(uuid4())
+    await service.logout(uuid4())
 
-    @pytest.mark.asyncio
-    async def test_refresh_con_jti_inexistente_falla(
-        self, session_service: SessionService
-    ) -> None:
-        with pytest.raises(InvalidRefreshTokenError):
-            await session_service.refresh(uuid4())
 
-    @pytest.mark.asyncio
-    async def test_reuso_de_token_rotado_revoca_todos_y_lanza_error(
-        self,
-        session_service: SessionService,
-        rt_repo: InMemoryRefreshTokenRepository,
-        approved_user: User,
-    ) -> None:
-        """
-        Si alguien reusa un token ya rotado, es señal de robo.
-        El sistema debe revocar todos los tokens del usuario.
-        """
-        _, refresh_original = await session_service.login("user@test.com", "MiP@ssw0rd!")
+@pytest.mark.asyncio
+async def test_cuenta_desactivada_no_renueva(parts):
+    service, users, _, _ = parts
+    user = await make_user(users)
+    session = await service.issue(user, False)
+    user.deactivate()
+    with pytest.raises(InvalidRefreshTokenError):
+        await service.refresh(uuid_of(session.refresh_token))
 
-        # Rotar el token (uso legítimo)
-        _, new_refresh = await session_service.refresh(refresh_original.jti)
 
-        # Reusar el token original ya rotado (posible atacante)
-        with pytest.raises(TokenReuseDetectedError):
-            await session_service.refresh(refresh_original.jti)
+def uuid_of(value: str):
+    from uuid import UUID
 
-        # Todos los tokens del usuario deben estar revocados
-        activos = await rt_repo.find_active_by_user(approved_user.id)
-        assert len(activos) == 0
-
-    @pytest.mark.asyncio
-    async def test_refresh_con_token_expirado_falla(
-        self,
-        session_service: SessionService,
-        user_repo: InMemoryUserRepository,
-        rt_repo: InMemoryRefreshTokenRepository,
-        approved_user: User,
-    ) -> None:
-        from datetime import UTC, datetime, timedelta
-
-        # Crear token ya expirado y guardarlo directamente
-        token_expirado = RefreshToken(
-            user_id=approved_user.id,
-            expires_at=datetime.now(UTC) - timedelta(hours=1),  # ya expiró
-        )
-        await rt_repo.save(token_expirado)
-
-        with pytest.raises(InvalidRefreshTokenError):
-            await session_service.refresh(token_expirado.jti)
+    return UUID(value)

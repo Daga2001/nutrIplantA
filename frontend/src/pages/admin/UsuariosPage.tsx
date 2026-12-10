@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { adminApi } from '../../services/api'
 import toast from 'react-hot-toast'
 import { Users, CheckCircle2, XCircle, UserX, Clock } from 'lucide-react'
@@ -22,7 +22,7 @@ export default function UsuariosAdminPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [selectedRol, setSelectedRol] = useState<Record<string, UserRole>>({})
 
-  const cargar = async () => {
+  const cargar = useCallback(async () => {
     setIsLoading(true)
     try {
       const response = tab === 'pendientes'
@@ -32,9 +32,9 @@ export default function UsuariosAdminPage() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [tab])
 
-  useEffect(() => { cargar() }, [tab])
+  useEffect(() => { cargar() }, [cargar])
 
   const handleAprobar = async (user: User) => {
     const rol = selectedRol[user.id] || 'AGRICULTOR'

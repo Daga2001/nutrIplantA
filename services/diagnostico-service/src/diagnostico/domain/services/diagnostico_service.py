@@ -11,10 +11,10 @@ from diagnostico.domain.exceptions import (
     DiagnosticoNotFoundError,
 )
 from diagnostico.domain.models.diagnostico import Diagnostico
-from diagnostico.domain.repositories.i_cultivo_repository import ICultivoRepository
 from diagnostico.domain.repositories.i_diagnostico_repository import (
     IDiagnosticoRepository,
 )
+from diagnostico.domain.repositories.i_finca_repository import IFincaRepository
 from diagnostico.domain.repositories.i_vision_provider import IVisionProvider
 
 
@@ -24,11 +24,11 @@ class DiagnosticoService:
     def __init__(
         self,
         diagnostico_repo: IDiagnosticoRepository,
-        cultivo_repo: ICultivoRepository,
+        fincas: IFincaRepository,
         vision_provider: IVisionProvider,
     ) -> None:
         self._repo = diagnostico_repo
-        self._cultivo_repo = cultivo_repo
+        self._fincas = fincas
         self._vision = vision_provider
 
     async def crear_diagnostico(
@@ -41,13 +41,13 @@ class DiagnosticoService:
         Analizar una foto y crear el diagnóstico.
 
         Reglas de negocio:
-        - El cultivo debe existir y pertenecer al usuario.
+        - El cultivo debe existir y el usuario debe ser parte de su finca.
         - Se delega el análisis al IVisionProvider.
         """
-        cultivo = await self._cultivo_repo.find_by_id(cultivo_id)
+        cultivo = await self._fincas.obtener_cultivo(cultivo_id)
         if cultivo is None:
             raise CultivoNotFoundError(str(cultivo_id))
-        if cultivo.user_id != user_id:
+        if not await self._fincas.es_miembro(cultivo.finca_id, user_id):
             raise CultivoNoAutorizadoError()
 
         result = await self._vision.analyze(foto_url)
@@ -93,9 +93,9 @@ class DiagnosticoService:
         user_id: UUID,
     ) -> list[Diagnostico]:
         """Listar diagnósticos de un cultivo específico."""
-        cultivo = await self._cultivo_repo.find_by_id(cultivo_id)
+        cultivo = await self._fincas.obtener_cultivo(cultivo_id)
         if cultivo is None:
             raise CultivoNotFoundError(str(cultivo_id))
-        if cultivo.user_id != user_id:
+        if not await self._fincas.es_miembro(cultivo.finca_id, user_id):
             raise CultivoNoAutorizadoError()
         return await self._repo.find_by_cultivo(cultivo_id, user_id)
