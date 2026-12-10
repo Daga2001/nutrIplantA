@@ -20,6 +20,8 @@ crear --role INVESTIGADOR --username "porap.r${SELLO}" --full-name "María Ferna
 crear --role INVESTIGADOR --username "porrc.r${SELLO}" --full-name "Óscar Lemos" --status PENDIENTE_APROBACION >/dev/null
 # HU_NTP_05: una investigadora propia para el robot de Mi perfil (activa su segundo paso).
 PERF_ID=$(crear --role INVESTIGADOR --username "perf.r${SELLO}" --full-name "Sofía Cardona")
+# HU_NTP_03: un investigador con correo para el robot de recuperar la contraseña.
+RECU_ID=$(crear --role INVESTIGADOR --username "recu.r${SELLO}" --full-name "Andrés Ospina" --email "recu.r${SELLO}@robot.test")
 SUP_ID=$(crear --role SUPERVISOR --username "sup.r${SELLO}" --full-name "Laura Méndez" --email "sup.r${SELLO}@robot.test" --two-factor)
 
 # HU_NTP_32 (A5): una finca con un cultivo para cargar fotos al banco de imágenes.
@@ -58,4 +60,6 @@ SQL
   echo "E2E_SUPERVISOR_ID=${SUP_ID}"
   echo "E2E_PROFILE_USER=perf.r${SELLO}"
   echo "E2E_PROFILE_ID=${PERF_ID}"
+  echo "E2E_RECOVERY_USER=recu.r${SELLO}"
+  echo "E2E_RECOVERY_ID=${RECU_ID}"
 } >> "$DESTINO"

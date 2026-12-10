@@ -89,6 +89,22 @@ export const authApi = {
 
   me: () =>
     api.get('/v1/auth/me'),
+
+  // HU_NTP_03: recuperar la contraseña. El token va en el cuerpo, nunca en la URL.
+  recoverRequest: (identificador: string) =>
+    api.post<{ message: string }>('/v1/auth/recuperar', { identificador }),
+
+  recoverCheck: (token: string) =>
+    api.post<RecoveryAccount>('/v1/auth/recuperar/enlace', { token }),
+
+  recoverReset: (token: string, password: string, confirmacion: string) =>
+    api.post<RecoveryAccount>('/v1/auth/recuperar/restablecer', { token, password, confirmacion }),
+}
+
+export interface RecoveryAccount {
+  cuenta: string
+  plataforma: 'web' | 'app'
+  message: string | null
 }
 
 // ============================================================

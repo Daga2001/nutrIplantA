@@ -2,6 +2,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import LoginPage from './features/auth/LoginPage'
 import RegisterPage from './pages/auth/RegisterPage'
+import RecoverPage from './features/auth/recovery/RecoverPage'
+import ResetPasswordPage from './features/auth/recovery/ResetPasswordPage'
 import Shell from './features/shell/Shell'
 import HomePage from './features/shell/HomePage'
 import AccountsPage from './features/admin/AccountsPage'
@@ -42,6 +44,9 @@ function AppRoutes() {
     <Routes>
       <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
       <Route path="/register" element={<RegisterPage />} />
+      {/* HU_NTP_03: públicas, con o sin sesión (el correo «Yo no fui» también llega aquí). */}
+      <Route path="/recuperar" element={<RecoverPage />} />
+      <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
       <Route path="/inicio" element={<RequireAuth><HomePage /></RequireAuth>} />
       <Route path="/admin/cuentas" element={<RequireAuth roles={['ADMIN']}><AccountsPage /></RequireAuth>} />
       <Route path="/dataset" element={<RequireAuth roles={['INVESTIGADOR']}><DatasetPage /></RequireAuth>} />
