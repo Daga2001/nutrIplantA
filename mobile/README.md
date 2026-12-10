@@ -5,8 +5,11 @@ Flutter Android registration source under SCRUM-16.
 ## Automated tests
 
 - `flutter analyze` and `flutter test` (widget and BLoC tests in `test/`) run on every push to `dguzman` and on pull requests, in the `flutter` job of `.github/workflows/registration.yml`, which also builds the debug APK.
-- Robot test (`integration_test/registro_test.dart`): the `android-robot` job starts PostgreSQL, the auth-service and the gateway, boots an Android emulator (API 34) and lets the robot use the real app: open the policy, empty-form and password-mismatch errors, farmer and supervisor sign-up, and a repeated username. Screenshots (`build/capturas/`), a screen recording (`build/video/`) and the server logs are attached to the run as the `robot-android-registro` artifact.
-- To run the robot on your own emulator or phone, start the development server on port 18000, build with `flutter build apk --debug --target=integration_test/registro_test.dart --dart-define-from-file=config/development.example.json` and run `bash tool/robot_android.sh`.
+- Robot tests (`integration_test/app_test.dart`, which runs `registro_test.dart` and `sesion_test.dart`): the `android-robot` job starts PostgreSQL, the auth-service, the diagnostico-service (with the development outbox for verification codes) and the gateway, creates test accounts with `scripts/dev/preparar_cuentas_robot.sh`, boots an Android emulator (API 34) and lets the robot use the real app.
+  - Sign-up (HU_NTP_01): policy, empty-form and password-mismatch errors, farmer and supervisor sign-up, repeated username.
+  - Sign-in and sign-out (HU_NTP_02, HU_NTP_04): farmer with «Recordarme» (the session survives reopening the app thanks to the phone's secure storage), sign-out from the Menu, researcher on the app (platform hint), supervisor with the second step (code read from the outbox) and the 15-minute lock after five failures.
+  - Screenshots (`build/capturas/`), a screen recording (`build/video/`) and the server logs are attached to the run as the `robot-android` artifact.
+- To run the robots on your own emulator or phone: start the server with `bash scripts/dev/encender_servidor_robot.sh`, create the accounts with `bash scripts/dev/preparar_cuentas_robot.sh cuentas.env` (from `services/auth-service`), build with `flutter build apk --debug --target=integration_test/app_test.dart --dart-define-from-file=config/development.example.json` plus one `--dart-define` per value in `cuentas.env` and `INTERNAL_API_TOKEN`, and run `bash tool/robot_android.sh`.
 
 Still manual: a check on a physical phone and live Novu email delivery. This is not whole-story acceptance.
 

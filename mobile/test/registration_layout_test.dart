@@ -1,7 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nutriplanta/main.dart';
 import 'package:nutriplanta/features/auth/view/registration_page.dart';
+import 'package:nutriplanta/features/session/data/session_storage.dart';
+import 'package:nutriplanta/main.dart';
+
+/// La app abre en Iniciar sesión; el registro se abre con «Registrarme».
+Future<void> abrirRegistro(WidgetTester tester) async {
+  await tester.pumpWidget(NutriplantaApp(storage: MemorySessionStorage()));
+  await tester.pumpAndSettle();
+  await tester.scrollUntilVisible(
+    find.text('Registrarme'),
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byKey(const Key('login-list')),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.tap(find.text('Registrarme'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets(
@@ -11,8 +30,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(NutriplantaApp());
-      await tester.pumpAndSettle();
+      await abrirRegistro(tester);
       final label = tester.widget<Text>(
         find.byWidgetPredicate(
           (widget) =>
@@ -46,8 +64,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(NutriplantaApp());
-    await tester.pumpAndSettle();
+    await abrirRegistro(tester);
     expect(tester.getTopLeft(find.text('Crear cuenta')), const Offset(20, 72));
     expect(tester.getSize(find.byType(TextField).first).height, 56);
     final paintedInput = InputDecorator.containerOf(

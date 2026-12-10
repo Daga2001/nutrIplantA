@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
 
 const mensajeExito =
@@ -86,8 +87,27 @@ Future<void> captura(WidgetTester tester, String nombre) async {
   }
 }
 
+/// Abre la app (empieza en Iniciar sesión) y entra a «Crear cuenta».
+/// La sesión se guarda en memoria para no mezclarse con otras pruebas.
 Future<void> abrirApp(WidgetTester tester) async {
-  await tester.pumpWidget(NutriplantaApp());
+  await tester.pumpWidget(NutriplantaApp(storage: MemorySessionStorage()));
+  await irARegistro(tester);
+}
+
+/// Desde Iniciar sesión, baja hasta «Registrarme» y lo toca.
+Future<void> irARegistro(WidgetTester tester) async {
+  await esperar(tester, find.byKey(const Key('login-list')));
+  final listaLogin = find
+      .descendant(
+        of: find.byKey(const Key('login-list')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  final boton = find.widgetWithText(OutlinedButton, 'Registrarme');
+  await tester.scrollUntilVisible(boton, 300, scrollable: listaLogin);
+  await tester.ensureVisible(boton);
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.tap(boton);
   await esperar(tester, find.text('Crear cuenta'));
 }
 
@@ -284,8 +304,7 @@ void main() {
 
       // Desde Iniciar sesión vuelve a Crear cuenta e intenta el mismo usuario.
       await esperarQueSeVaya(tester, find.text(mensajeExito));
-      await tester.tap(find.text('Registrarme'));
-      await esperar(tester, find.text('Crear cuenta'));
+      await irARegistro(tester);
       await llenarFormulario(
         tester,
         nombre: 'Segunda Persona',

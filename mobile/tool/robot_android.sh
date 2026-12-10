@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Corre la prueba robot del registro en un celular o emulador Android conectado.
+# Corre las pruebas robot de la app (registro, iniciar y cerrar sesión) en un celular o emulador Android conectado.
 #
 # Antes de llamarlo:
 #   - el servidor de desarrollo debe estar encendido en el puerto 18000 del
 #     computador (el emulador lo ve como http://10.0.2.2:18000);
 #   - la app de prueba ya debe estar compilada con:
-#       flutter build apk --debug --target=integration_test/registro_test.dart \
+#       flutter build apk --debug --target=integration_test/app_test.dart \
 #         --dart-define-from-file=config/development.example.json
 #
 # Deja como evidencia:
@@ -39,7 +39,7 @@ set +e
 # Límite de 20 minutos para que una prueba trabada no deje el flujo colgado.
 timeout 1200 flutter drive \
   --driver=test_driver/integration_test.dart \
-  --target=integration_test/registro_test.dart \
+  --target=integration_test/app_test.dart \
   --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk \
   -d "$DISPOSITIVO"
 RESULTADO=$?

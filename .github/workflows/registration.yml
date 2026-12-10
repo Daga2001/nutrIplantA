@@ -120,12 +120,22 @@ jobs:
       - name: Crear las cuentas de prueba
         working-directory: services/auth-service
         run: bash ../../scripts/dev/preparar_cuentas_robot.sh
-      - name: Compilar la app con la prueba robot
+      - name: Compilar la app con las pruebas robot
         working-directory: mobile
         run: |
           flutter pub get
           for intento in 1 2 3; do
-            if flutter build apk --debug --target=integration_test/registro_test.dart --dart-define-from-file=config/development.example.json; then
+            # Las cuentas de prueba y la clave interna (para leer el buzón de
+            # códigos) llegan del paso «Crear las cuentas de prueba».
+            if flutter build apk --debug --target=integration_test/app_test.dart \
+                --dart-define-from-file=config/development.example.json \
+                --dart-define=E2E_PASSWORD="$E2E_PASSWORD" \
+                --dart-define=E2E_FARMER_USER="$E2E_FARMER_USER" \
+                --dart-define=E2E_SUPERVISOR_USER="$E2E_SUPERVISOR_USER" \
+                --dart-define=E2E_SUPERVISOR_ID="$E2E_SUPERVISOR_ID" \
+                --dart-define=E2E_INV_USER="$E2E_INV_USER" \
+                --dart-define=DIAGNOSTICO_INTERNAL_URL=http://10.0.2.2:8002 \
+                --dart-define=INTERNAL_API_TOKEN="$INTERNAL_API_TOKEN"; then
               exit 0
             fi
             echo "La compilación falló (intento $intento de 3). Si fue un límite de descargas, se reintenta en 60 segundos."
@@ -152,7 +162,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: robot-android-registro
+          name: robot-android
           path: |
             mobile/build/capturas/
             mobile/build/video/
