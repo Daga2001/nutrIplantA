@@ -11,8 +11,9 @@ EDAD_INVALIDA = "La edad del cultivo no es válida."
 CULTIVO_DUPLICADO = "Ya existe un cultivo con ese lote y surco en la finca."
 CULTIVO_NO_EXISTE = "El cultivo seleccionado no existe."
 CULTIVO_CON_DIAGNOSTICOS = "El cultivo posee diagnósticos asociados y no puede eliminarse."
-# Del prototipo (M-12): la ayuda del campo surcos.
-SURCO_FINAL_MENOR = "El surco final debe ser igual o mayor que el inicial."
+# Guía de mensajes G05 del prototipo («NUEVO · no está en el backlog»: Registrar cultivo, surcos).
+SURCO_FINAL_MENOR = "El surco final debe ser igual o mayor que el surco inicial."
+SURCOS_CRUZADOS = "Esos surcos ya los tiene otro cultivo del mismo lote."
 # No lo definen ni el backlog ni el prototipo (anotado en el informe).
 SURCOS_INCOMPLETOS = "Escriba el surco inicial y el surco final, o deje los dos vacíos."
 NOMBRE_LARGO = "El nombre de la finca debe tener entre 3 y 100 caracteres."

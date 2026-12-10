@@ -26,6 +26,14 @@ class SessionUser {
   final String id, fullName, role;
   final String? username, email;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'full_name': fullName,
+    'role': role,
+    'username': username,
+    'email': email,
+  };
+
   String get firstName => fullName.trim().split(RegExp(r'\s+')).first;
   bool get isSupervisor => role == 'SUPERVISOR';
 }
@@ -70,7 +78,9 @@ class SecondStepRequired {
         options: [
           for (final item in json['methods'] as List<dynamic>)
             SecondStepOption(
-              methodFromJson((item as Map<String, dynamic>)['method'] as String),
+              methodFromJson(
+                (item as Map<String, dynamic>)['method'] as String,
+              ),
               item['destination'] as String?,
             ),
         ],
@@ -110,9 +120,13 @@ class SessionFailure implements Exception {
 
 abstract final class SessionTexts {
   static const missing = 'Debe ingresar el correo electrónico y la contraseña.';
-  static const emailFormat = 'El correo electrónico no tiene un formato válido.';
-  static const unexpected = 'No fue posible iniciar sesión. Intente nuevamente.';
+  static const emailFormat =
+      'El correo electrónico no tiene un formato válido.';
+  static const unexpected =
+      'No fue posible iniciar sesión. Intente nuevamente.';
   static const logoutOk = 'La sesión ha finalizado correctamente.';
+  // Mismo texto del gateway cuando el token vence (no lo define el backlog).
+  static const expired = 'Su sesión expiró. Inicie sesión nuevamente.';
   static const logoutFailed =
       'No fue posible cerrar la sesión. Intente nuevamente.';
   static const invalidDetail =

@@ -18,6 +18,7 @@ from diagnostico.domain.exceptions.fincas import (
     SIN_PERMISO_CONSULTAR,
     SIN_PERMISO_REGISTRAR,
     SURCO_FINAL_MENOR,
+    SURCOS_CRUZADOS,
     SURCOS_INCOMPLETOS,
     ConflictoError,
     DatosInvalidosError,
@@ -195,15 +196,16 @@ class TestCultivos:
         await service.registrar_cultivo(SUP, "SUPERVISOR", cultivo(f.id, "3", 10, 14))
         with pytest.raises(DuplicadoError) as exc:
             await service.registrar_cultivo(SUP, "SUPERVISOR", cultivo(f.id, " 3 ", 14, 20))
-        assert exc.value.message == CULTIVO_DUPLICADO
+        assert exc.value.message == SURCOS_CRUZADOS
         await service.registrar_cultivo(SUP, "SUPERVISOR", cultivo(f.id, "3", 15, 20))
         await service.registrar_cultivo(SUP, "SUPERVISOR", cultivo(f.id, "4", 10, 14))
 
     async def test_dos_cultivos_sin_surcos_en_el_mismo_lote_chocan(self, service):
         f = await finca(service)
         await service.registrar_cultivo(SUP, "SUPERVISOR", cultivo(f.id, "2"))
-        with pytest.raises(DuplicadoError):
+        with pytest.raises(DuplicadoError) as exc:
             await service.registrar_cultivo(SUP, "SUPERVISOR", cultivo(f.id, "2"))
+        assert exc.value.message == CULTIVO_DUPLICADO
 
     async def test_no_registra_en_finca_ajena(self, service):
         ajena = await finca(service, "Ajena", OTRO_SUP)

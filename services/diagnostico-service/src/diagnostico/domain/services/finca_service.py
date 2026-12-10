@@ -28,6 +28,7 @@ from diagnostico.domain.exceptions.fincas import (
     SIN_PERMISO_CONSULTAR,
     SIN_PERMISO_REGISTRAR,
     SURCO_FINAL_MENOR,
+    SURCOS_CRUZADOS,
     SURCOS_INCOMPLETOS,
     ConflictoError,
     DatosInvalidosError,
@@ -225,7 +226,10 @@ class FincaService:
         for otro in await self._repo.cultivos_en_lote(cultivo.finca_id, cultivo.lote):
             if otro.id != cultivo.id and misma_clave(otro.lote) == misma_clave(cultivo.lote) \
                     and surcos_se_cruzan(otro, cultivo):
-                raise DuplicadoError(CULTIVO_DUPLICADO, "surcos")
+                # Sin surcos en los dos: el caso del numeral 3 del backlog. Con surcos que se
+                # cruzan: el texto nuevo de la guía G05 (HU_NTP_11 A1).
+                sin_surcos = cultivo.surco_inicial is None
+                raise DuplicadoError(CULTIVO_DUPLICADO if sin_surcos else SURCOS_CRUZADOS, "surcos")
 
     async def _vista(self, cultivo_id: UUID) -> CultivoVista:
         vista = await self._repo.vista_cultivo(cultivo_id)

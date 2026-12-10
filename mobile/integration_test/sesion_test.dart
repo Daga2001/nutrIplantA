@@ -25,7 +25,7 @@ const buzon = String.fromEnvironment(
 );
 const tokenInterno = String.fromEnvironment('INTERNAL_API_TOKEN');
 
-late final IntegrationTestWidgetsFlutterBinding binding;
+late IntegrationTestWidgetsFlutterBinding binding;
 var superficieConvertida = false;
 
 Finder get listaLogin => find

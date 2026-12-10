@@ -2,6 +2,7 @@
 /// «NutrI-PlantA · Diseño mejorado v2» (Guía de estilo).
 library;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/view/registration_help.dart';
@@ -44,6 +45,13 @@ abstract final class NpIcons {
   static const radioOn = IconData(0xe837, fontFamily: _f);
   static const radioOff = IconData(0xe836, fontFamily: _f);
   static const person = IconData(0xe7fd, fontFamily: _f);
+  static const add = IconData(0xe145, fontFamily: _f);
+  static const edit = IconData(0xe3c9, fontFamily: _f);
+  static const delete = IconData(0xe872, fontFamily: _f);
+  static const grass = IconData(0xf205, fontFamily: _f);
+  static const expandMore = IconData(0xe5cf, fontFamily: _f);
+  static const cloudOff = IconData(0xe2c1, fontFamily: _f);
+  static const inbox = IconData(0xe156, fontFamily: _f);
 }
 
 const npTitle = TextStyle(
@@ -55,7 +63,11 @@ const npTitle = TextStyle(
 );
 const npLead = TextStyle(fontSize: 18, color: Np.uva2, height: 1.5);
 const npSmall = TextStyle(fontSize: 16, color: Np.uva2, height: 1.45);
-const npLabel = TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.5);
+const npLabel = TextStyle(
+  fontSize: 17,
+  fontWeight: FontWeight.w700,
+  height: 1.5,
+);
 
 enum NoteKind { red, ok, sky, amber }
 
@@ -145,6 +157,8 @@ class NpField extends StatefulWidget {
     this.autofillHints,
     this.onChanged,
     this.big = false,
+    this.inputFormatters,
+    this.multiline = false,
   });
 
   final String label;
@@ -156,6 +170,10 @@ class NpField extends StatefulWidget {
   final int? maxLength;
   final Iterable<String>? autofillHints;
   final ValueChanged<String>? onChanged;
+  final List<TextInputFormatter>? inputFormatters;
+
+  /// Texto largo (descripción, observaciones): crece hasta 5 renglones.
+  final bool multiline;
 
   @override
   State<NpField> createState() => _NpFieldState();
@@ -184,6 +202,9 @@ class _NpFieldState extends State<NpField> {
         autofillHints: widget.autofillHints,
         onChanged: widget.onChanged,
         maxLength: widget.maxLength,
+        inputFormatters: widget.inputFormatters,
+        minLines: widget.multiline ? 3 : 1,
+        maxLines: widget.multiline ? 5 : 1,
         style: widget.big
             ? const TextStyle(
                 fontSize: 26,

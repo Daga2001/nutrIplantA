@@ -85,7 +85,7 @@ def test_flujo_completo_del_supervisor(client, limpiar):
 
     cruce = client.post("/api/v1/cultivos", headers=sup, json={**cuerpo, "lote": " 3", "surco_inicial": 14,
                                                                 "surco_final": 18})
-    assert (cruce.status_code, cruce.json()["message"]) == (409, "Ya existe un cultivo con ese lote y surco en la finca.")
+    assert (cruce.status_code, cruce.json()["message"]) == (409, "Esos surcos ya los tiene otro cultivo del mismo lote.")
     otro = client.post("/api/v1/cultivos", headers=sup, json={**cuerpo, "lote": "10", "surco_inicial": None,
                                                                "surco_final": None})
     assert otro.status_code == 201

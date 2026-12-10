@@ -5,11 +5,16 @@ import 'package:flutter/services.dart';
 
 import 'features/auth/data/registration_repository.dart';
 import 'features/auth/view/registration_page.dart';
+import 'features/fincas/data/fincas_cache.dart';
+import 'features/fincas/data/fincas_repository.dart';
+import 'features/fincas/data/fincas_store.dart';
+import 'features/fincas/view/mis_fincas_view.dart';
 import 'features/home/home_shell.dart';
 import 'features/session/data/session_repository.dart';
 import 'features/session/data/session_storage.dart';
 import 'features/session/session_controller.dart';
 import 'features/session/view/login_page.dart';
+import 'ui/np.dart';
 
 void main() {
   LicenseRegistry.addLicense(() async* {
@@ -33,23 +38,36 @@ final apiBaseUrl = Uri.parse(
 );
 
 class NutriplantaApp extends StatefulWidget {
-  NutriplantaApp({super.key, SessionStorage? storage, http.Client? client})
-    : storage = storage ?? SecureSessionStorage(),
-      client = client ?? http.Client();
+  NutriplantaApp({
+    super.key,
+    SessionStorage? storage,
+    http.Client? client,
+    FincasCache? fincasCache,
+  }) : storage = storage ?? SecureSessionStorage(),
+       client = client ?? http.Client(),
+       fincasCache = fincasCache ?? SecureFincasCache();
 
   final SessionStorage storage;
   final http.Client client;
+
+  /// Copia de fincas y cultivos para verlos sin señal; se borra al cerrar sesión.
+  final FincasCache fincasCache;
 
   @override
   State<NutriplantaApp> createState() => _NutriplantaAppState();
 }
 
 class _NutriplantaAppState extends State<NutriplantaApp> {
-  late final registration = HttpRegistrationRepository(widget.client, apiBaseUrl);
+  late final registration = HttpRegistrationRepository(
+    widget.client,
+    apiBaseUrl,
+  );
   late final session = SessionController(
     HttpSessionRepository(widget.client, apiBaseUrl),
     widget.storage,
+    clearLocalData: widget.fincasCache.clear,
   );
+  late final fincas = HttpFincasRepository(widget.client, apiBaseUrl, session);
   final navigator = GlobalKey<NavigatorState>();
 
   @override
@@ -79,7 +97,22 @@ class _NutriplantaAppState extends State<NutriplantaApp> {
         body: Center(child: CircularProgressIndicator(color: leaf)),
       );
     }
-    if (session.user != null) return HomeShell(session: session);
+    if (session.user != null) {
+      return HomeShell(
+        session: session,
+        extraTabs: [
+          // M-08 Mis fincas: pestaña «Fincas» del supervisor (NavM).
+          HomeTab(
+            label: 'Fincas',
+            icon: NpIcons.agriculture,
+            roles: const {'SUPERVISOR'},
+            builder: (_) => MisFincasView(
+              store: FincasStore(fincas, widget.fincasCache, session.user!.id),
+            ),
+          ),
+        ],
+      );
+    }
     return LoginPage(
       session: session,
       onRegister: () => Navigator.of(context).push(

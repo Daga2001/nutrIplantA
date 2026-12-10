@@ -107,6 +107,8 @@ class _LoginPageState extends State<LoginPage> {
     if (f == null) {
       return farewell == null
           ? null
+          : farewell == SessionTexts.expired
+          ? NpNote(kind: NoteKind.sky, icon: NpIcons.schedule, text: farewell)
           : NpNote(kind: NoteKind.ok, icon: NpIcons.checkCircle, text: farewell);
     }
     return switch (f.code) {

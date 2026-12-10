@@ -5,6 +5,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 abstract interface class SessionStorage {
   Future<String?> readRefreshToken();
   Future<void> writeRefreshToken(String token);
+
+  /// Nombre y rol de quien inició sesión, para abrir la app sin señal (DAS 4.5).
+  Future<String?> readUser();
+  Future<void> writeUser(String json);
   Future<void> clear();
 }
 
@@ -13,6 +17,7 @@ class SecureSessionStorage implements SessionStorage {
     : _storage = storage ?? const FlutterSecureStorage();
 
   static const _key = 'nutriplanta.refresh_token';
+  static const _userKey = 'nutriplanta.usuario';
   final FlutterSecureStorage _storage;
 
   @override
@@ -23,12 +28,23 @@ class SecureSessionStorage implements SessionStorage {
       _storage.write(key: _key, value: token);
 
   @override
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<String?> readUser() => _storage.read(key: _userKey);
+
+  @override
+  Future<void> writeUser(String json) =>
+      _storage.write(key: _userKey, value: json);
+
+  @override
+  Future<void> clear() async {
+    await _storage.delete(key: _key);
+    await _storage.delete(key: _userKey);
+  }
 }
 
 /// Para pruebas: no toca el teléfono.
 class MemorySessionStorage implements SessionStorage {
   String? token;
+  String? user;
 
   @override
   Future<String?> readRefreshToken() async => token;
@@ -37,5 +53,14 @@ class MemorySessionStorage implements SessionStorage {
   Future<void> writeRefreshToken(String value) async => token = value;
 
   @override
-  Future<void> clear() async => token = null;
+  Future<String?> readUser() async => user;
+
+  @override
+  Future<void> writeUser(String json) async => user = json;
+
+  @override
+  Future<void> clear() async {
+    token = null;
+    user = null;
+  }
 }
