@@ -1,0 +1,242 @@
+// Prueba robot del registro (HU_NTP_01 · SCRUM-18).
+//
+// Abre la app completa en un celular o emulador, llena la pantalla
+// «Crear cuenta» como lo haría una persona y habla con el servidor real
+// (gateway + servicio de cuentas + PostgreSQL). En GitHub Actions corre en un
+// emulador Android; ver .github/workflows/registration.yml.
+//
+// Necesita el servidor de desarrollo encendido en API_BASE_URL
+// (por defecto http://10.0.2.2:18000, que en el emulador es el computador).
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nutriplanta/main.dart';
+
+const mensajeExito =
+    'Su cuenta ha sido registrada correctamente. Puede iniciar sesión.';
+const contrasena = 'Uva-Isabella7';
+
+final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+var superficieConvertida = false;
+
+/// Nombre de usuario que no se repite entre corridas.
+String usuarioNuevo(String prefijo) =>
+    '$prefijo${DateTime.now().microsecondsSinceEpoch % 100000000000}';
+
+/// Espera a que aparezca algo en pantalla, sin pasar de [limite].
+Future<void> esperar(
+  WidgetTester tester,
+  Finder buscado, {
+  Duration limite = const Duration(seconds: 30),
+}) async {
+  final fin = DateTime.now().add(limite);
+  while (DateTime.now().isBefore(fin)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (buscado.evaluate().isNotEmpty) return;
+  }
+  throw TestFailure('No apareció en pantalla: $buscado');
+}
+
+/// Espera a que algo deje de verse (por ejemplo, un aviso que se cierra solo).
+Future<void> esperarQueSeVaya(
+  WidgetTester tester,
+  Finder buscado, {
+  Duration limite = const Duration(seconds: 15),
+}) async {
+  final fin = DateTime.now().add(limite);
+  while (DateTime.now().isBefore(fin)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (buscado.evaluate().isEmpty) return;
+  }
+  throw TestFailure('Siguió en pantalla: $buscado');
+}
+
+/// Guarda una captura de pantalla como evidencia (solo en Android).
+/// Si la captura falla, la prueba sigue: lo que se comprueba son los textos.
+Future<void> captura(WidgetTester tester, String nombre) async {
+  if (defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    if (!superficieConvertida) {
+      await binding.convertFlutterSurfaceToImage();
+      superficieConvertida = true;
+    }
+    await tester.pump(const Duration(milliseconds: 300));
+    await binding.takeScreenshot(nombre);
+  } catch (error) {
+    debugPrint('Aviso: no se pudo tomar la captura $nombre: $error');
+  }
+}
+
+Future<void> abrirApp(WidgetTester tester) async {
+  await tester.pumpWidget(NutriplantaApp());
+  await esperar(tester, find.text('Crear cuenta'));
+}
+
+Future<void> mostrar(WidgetTester tester, Finder buscado) =>
+    tester.scrollUntilVisible(
+      buscado,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+/// Escribe [valor] en el campo cuyo título es [etiqueta].
+Future<void> escribir(
+  WidgetTester tester,
+  String etiqueta,
+  String valor,
+) async {
+  await mostrar(tester, find.text(etiqueta));
+  final bloque = find
+      .ancestor(of: find.text(etiqueta), matching: find.byType(Column))
+      .first;
+  await tester.enterText(
+    find.descendant(of: bloque, matching: find.byType(TextField)),
+    valor,
+  );
+  await tester.pump();
+}
+
+Future<void> tocar(WidgetTester tester, Finder buscado) async {
+  await mostrar(tester, buscado);
+  await tester.tap(buscado);
+  await tester.pump();
+}
+
+Future<void> llenarFormulario(
+  WidgetTester tester, {
+  required String nombre,
+  required String usuario,
+  required String rol,
+}) async {
+  await escribir(tester, 'Nombre completo', nombre);
+  await escribir(tester, 'Nombre de usuario', usuario);
+  await escribir(tester, 'Contraseña', contrasena);
+  await escribir(tester, 'Confirmar contraseña', contrasena);
+  await tocar(tester, find.text(rol));
+  await tocar(tester, find.byType(Checkbox));
+}
+
+void main() {
+  group('Registro en la app móvil (HU_NTP_01)', () {
+    testWidgets(
+      '1. La pantalla Crear cuenta abre y la política se puede leer',
+      (tester) async {
+        await abrirApp(tester);
+        await captura(tester, '01_crear_cuenta');
+
+        await tocar(tester, find.text('Leer la política'));
+        await esperar(
+          tester,
+          find.text('Política de tratamiento de datos personales'),
+        );
+        expect(
+          find.text('Versión 1.0 · 16 de noviembre de 2026'),
+          findsOneWidget,
+        );
+        await captura(tester, '02_politica');
+
+        await tester.tap(find.text('Atrás'));
+        await esperar(tester, find.text('Crear cuenta'));
+      },
+    );
+
+    testWidgets('2. Sin datos ni política, muestra los errores y no registra', (
+      tester,
+    ) async {
+      await abrirApp(tester);
+      await tocar(tester, find.text('Registrarme'));
+      await esperar(
+        tester,
+        find.text('Todos los campos obligatorios deben ser diligenciados.'),
+      );
+      expect(
+        find.text(
+          'Debe aceptar la política de tratamiento de datos personales para registrarse.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(mensajeExito), findsNothing);
+      await captura(tester, '03_errores_campos_vacios');
+    });
+
+    testWidgets('3. Contraseñas que no coinciden muestran su error', (
+      tester,
+    ) async {
+      await abrirApp(tester);
+      await escribir(tester, 'Nombre completo', 'Prueba Robot');
+      await escribir(tester, 'Nombre de usuario', usuarioNuevo('err'));
+      await escribir(tester, 'Contraseña', contrasena);
+      await escribir(tester, 'Confirmar contraseña', 'Uva-Isabella8');
+      await tocar(tester, find.byType(Checkbox));
+      await tocar(tester, find.text('Registrarme'));
+      await esperar(tester, find.text('Las contraseñas no coinciden.'));
+      expect(find.text(mensajeExito), findsNothing);
+      await captura(tester, '04_error_contrasenas');
+    });
+
+    testWidgets('4. Un agricultor se registra y llega a Iniciar sesión', (
+      tester,
+    ) async {
+      await abrirApp(tester);
+      await llenarFormulario(
+        tester,
+        nombre: 'Carlos Ramírez Robot',
+        usuario: usuarioNuevo('agr'),
+        rol: 'Agricultor',
+      );
+      await captura(tester, '05_agricultor_lleno');
+      await tocar(tester, find.text('Registrarme'));
+      await esperar(tester, find.text(mensajeExito));
+      await esperar(tester, find.text('Iniciar sesión'));
+      await captura(tester, '06_agricultor_registrado');
+    });
+
+    testWidgets('5. Un supervisor se registra y llega a Iniciar sesión', (
+      tester,
+    ) async {
+      await abrirApp(tester);
+      await llenarFormulario(
+        tester,
+        nombre: 'Laura Méndez Robot',
+        usuario: usuarioNuevo('sup'),
+        rol: 'Supervisor',
+      );
+      await tocar(tester, find.text('Registrarme'));
+      await esperar(tester, find.text(mensajeExito));
+      await esperar(tester, find.text('Iniciar sesión'));
+      await captura(tester, '07_supervisor_registrado');
+    });
+
+    testWidgets('6. Un nombre de usuario repetido no se puede registrar', (
+      tester,
+    ) async {
+      final usuario = usuarioNuevo('rep');
+      await abrirApp(tester);
+      await llenarFormulario(
+        tester,
+        nombre: 'Primera Persona',
+        usuario: usuario,
+        rol: 'Agricultor',
+      );
+      await tocar(tester, find.text('Registrarme'));
+      await esperar(tester, find.text(mensajeExito));
+      await esperar(tester, find.text('Iniciar sesión'));
+
+      // Desde Iniciar sesión vuelve a Crear cuenta e intenta el mismo usuario.
+      await esperarQueSeVaya(tester, find.text(mensajeExito));
+      await tester.tap(find.text('Registrarme'));
+      await esperar(tester, find.text('Crear cuenta'));
+      await llenarFormulario(
+        tester,
+        nombre: 'Segunda Persona',
+        usuario: usuario,
+        rol: 'Agricultor',
+      );
+      await tocar(tester, find.text('Registrarme'));
+      await esperar(tester, find.textContaining('ya lo tiene otra persona'));
+      expect(find.text(mensajeExito), findsNothing);
+      await captura(tester, '08_usuario_repetido');
+    });
+  });
+}

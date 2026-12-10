@@ -1,8 +1,14 @@
 # Android registration source — SCRUM-18
 
-Android testing pending.
+Flutter Android registration source under SCRUM-16.
 
-Flutter Android registration source under SCRUM-16, continued in a source-only stage. David performs Android testing separately. No mobile tests, builds or runtime/visual checks were executed for this continuation; no APK is supplied. This is not mobile or whole-story acceptance.
+## Automated tests
+
+- `flutter analyze` and `flutter test` (widget and BLoC tests in `test/`) run on every push to `dguzman` and on pull requests, in the `flutter` job of `.github/workflows/registration.yml`, which also builds the debug APK.
+- Robot test (`integration_test/registro_test.dart`): the `android-robot` job starts PostgreSQL, the auth-service and the gateway, boots an Android emulator (API 34) and lets the robot use the real app: open the policy, empty-form and password-mismatch errors, farmer and supervisor sign-up, and a repeated username. Screenshots (`build/capturas/`), a screen recording (`build/video/`) and the server logs are attached to the run as the `robot-android-registro` artifact.
+- To run the robot on your own emulator or phone, start the development server on port 18000, build with `flutter build apk --debug --target=integration_test/registro_test.dart --dart-define-from-file=config/development.example.json` and run `bash tool/robot_android.sh`.
+
+Still manual: a check on a physical phone and live Novu email delivery. This is not whole-story acceptance.
 
 See [the portable Android handoff](../docs/registration-android.md) for the exact-source manifest, toolchain/prerequisites, API and policy connectivity, external-machine build/run/test commands, preserved-test inventory and pending manual checklist. Historical website QA remains bound to its reviewed head4c71c6dd, not the changed source. Existing legal text and shared web/server contracts are unchanged.
 

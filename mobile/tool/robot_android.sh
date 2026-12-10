@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Corre la prueba robot del registro en un celular o emulador Android conectado.
+#
+# Antes de llamarlo:
+#   - el servidor de desarrollo debe estar encendido en el puerto 18000 del
+#     computador (el emulador lo ve como http://10.0.2.2:18000);
+#   - la app de prueba ya debe estar compilada con:
+#       flutter build apk --debug --target=integration_test/registro_test.dart \
+#         --dart-define-from-file=config/development.example.json
+#
+# Deja como evidencia:
+#   build/capturas/*.png  capturas de pantalla que toma la prueba
+#   build/video/*.mp4     grabación de la pantalla del celular mientras corre
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+mkdir -p build/capturas build/video
+
+adb wait-for-device
+DISPOSITIVO="$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')"
+echo "Celular o emulador: ${DISPOSITIVO}"
+
+# Graba la pantalla en tramos de 3 minutos (el máximo de screenrecord).
+(
+  tramo=0
+  while true; do
+    adb -s "$DISPOSITIVO" shell screenrecord --time-limit 180 "/sdcard/robot_${tramo}.mp4" || true
+    tramo=$((tramo + 1))
+  done
+) &
+GRABADOR=$!
+
+set +e
+flutter drive \
+  --driver=test_driver/integration_test.dart \
+  --target=integration_test/registro_test.dart \
+  --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk \
+  -d "$DISPOSITIVO"
+RESULTADO=$?
+set -e
+
+# Detiene la grabación para que el último video quede bien cerrado.
+kill "$GRABADOR" 2>/dev/null || true
+adb -s "$DISPOSITIVO" shell pkill -INT screenrecord || true
+sleep 3
+for video in $(adb -s "$DISPOSITIVO" shell 'ls /sdcard/robot_*.mp4' 2>/dev/null | tr -d '\r'); do
+  adb -s "$DISPOSITIVO" pull "$video" build/video/ || true
+done
+
+exit "$RESULTADO"
