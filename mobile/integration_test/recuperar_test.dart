@@ -60,6 +60,12 @@ void main() {
       await captura(tester, '31_enlace_enviado');
       await tester.tap(find.byKey(const Key('enviado-volver')));
       await esperar(tester, find.byKey(const Key('login-list')));
+      // Espera a que terminen de salir las pantallas anteriores antes de abrir otra.
+      final fin = DateTime.now().add(const Duration(seconds: 10));
+      while (find.text('Recuperar el acceso').evaluate().isNotEmpty && DateTime.now().isBefore(fin)) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.pump(const Duration(milliseconds: 500));
 
       // La supervisora sí tiene correo: el enlace llega al buzón.
       final antes = await enlacesEnElBuzon(supervisorId);
@@ -67,8 +73,8 @@ void main() {
       await esperar(tester, find.text('Recuperar el acceso'));
       await pedirEnlace(tester, supervisor);
       await esperar(tester, find.text('Revise su correo'));
-      final fin = DateTime.now().add(const Duration(seconds: 15));
-      while (await enlacesEnElBuzon(supervisorId) == antes && DateTime.now().isBefore(fin)) {
+      final limite = DateTime.now().add(const Duration(seconds: 15));
+      while (await enlacesEnElBuzon(supervisorId) == antes && DateTime.now().isBefore(limite)) {
         await tester.pump(const Duration(milliseconds: 300));
       }
       expect(await enlacesEnElBuzon(supervisorId), antes + 1);
