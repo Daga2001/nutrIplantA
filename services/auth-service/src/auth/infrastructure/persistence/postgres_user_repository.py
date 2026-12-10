@@ -99,6 +99,15 @@ class PostgresUserRepository(IUserRepository):
         db_user = await self._session.get(UserModel, user_id)
         return self._to_domain(db_user) if db_user else None
 
+    async def find_by_id_for_update(self, user_id: UUID) -> User | None:
+        """Bloquea la fila: dos pedidos a la vez esperan su turno y ven lo que guardó el primero."""
+        stmt = (
+            select(UserModel).where(UserModel.id == user_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )
+        db_user = (await self._session.execute(stmt)).scalar_one_or_none()
+        return self._to_domain(db_user) if db_user else None
+
     async def email_exists(self, email: str) -> bool:
         """Verificar existencia de email."""
         stmt = select(func.count()).select_from(UserModel).where(

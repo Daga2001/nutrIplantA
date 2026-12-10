@@ -173,6 +173,8 @@ async def test_app_de_codigos_se_activa_con_un_codigo_correcto(env, clock):
     assert setup.uri.startswith("otpauth://totp/") and "NutrI-PlantA" in setup.uri.replace("%20", " ")
     guardado = await users.find_by_id(user.id)
     assert guardado.totp_pending_secret_encrypted and setup.secret not in guardado.totp_pending_secret_encrypted
+    # Si la pantalla la pide otra vez antes de activarla, recibe la misma clave.
+    assert (await service.start_totp(user.id)).secret == setup.secret
     with pytest.raises(SecurityError) as malo:
         await service.activate_totp(user.id, "12345x")
     assert malo.value.message == MSG_CODE_INVALID
@@ -181,6 +183,8 @@ async def test_app_de_codigos_se_activa_con_un_codigo_correcto(env, clock):
     assert resumen.totp_configured and resumen.has_method
     activo = await users.find_by_id(user.id)
     assert activo.has_totp and activo.totp_pending_secret_encrypted is None and activo.totp_last_step is not None
+    # Configurarla de nuevo (celular nuevo) da una clave nueva.
+    assert (await service.start_totp(user.id)).secret != setup.secret
 
 
 async def test_cuentas_que_no_pueden_entrar_no_cambian_nada(env):

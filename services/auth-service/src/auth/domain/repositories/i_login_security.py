@@ -71,6 +71,10 @@ class ITotpService(ABC):
     @abstractmethod
     def provisioning_uri(self, secret: str, account_name: str) -> str: ...
 
+    @abstractmethod
+    def reveal(self, secret_encrypted: str) -> str | None:
+        """Clave en claro de una clave cifrada, o None si no se puede descifrar."""
+
 
 class ITransaction(ABC):
     """Confirma lo hecho antes de responder con error, para que el conteo de intentos no se pierda."""

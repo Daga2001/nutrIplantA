@@ -95,7 +95,16 @@ async def test_celular_dos_pasos_y_app_de_codigos(client):
     activo = await client.put("/api/v1/auth/me/seguridad/dos-pasos", headers=headers, json={"activo": True})
     assert activo.json()["dos_pasos"] is True
 
+    # La pantalla puede pedir la clave dos veces a la vez: las dos respuestas traen la misma.
+    import asyncio
+
+    primera, segunda = await asyncio.gather(
+        client.post("/api/v1/auth/me/app-codigos", headers=headers),
+        client.post("/api/v1/auth/me/app-codigos", headers=headers),
+    )
+    assert primera.json()["clave"] == segunda.json()["clave"]
     app_codigos = (await client.post("/api/v1/auth/me/app-codigos", headers=headers)).json()
+    assert app_codigos["clave"] == primera.json()["clave"]
     assert app_codigos["qr"].startswith("data:image/png;base64,")
     clave = app_codigos["clave"].replace(" ", "")
     listo = await client.post("/api/v1/auth/me/app-codigos/activar", headers=headers,

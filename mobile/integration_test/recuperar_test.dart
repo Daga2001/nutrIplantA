@@ -11,7 +11,7 @@ import 'package:nutriplanta/features/fincas/data/fincas_cache.dart';
 import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
 import 'sesion_test.dart'
-    show agricultor, buzon, captura, cerrarTeclado, esperar, listaLogin, supervisor, supervisorId, tocarEn, tokenInterno;
+    show agricultor, buzon, captura, escribirTexto, esperar, listaLogin, supervisor, supervisorId, tocarEn, tokenInterno;
 import 'sesion_test.dart' as sesion show binding;
 
 const enviado = 'Si el correo electrónico se encuentra registrado, recibirá un enlace para restablecer su contraseña.';
@@ -34,9 +34,7 @@ Future<void> pedirEnlace(WidgetTester tester, String usuario) async {
     of: find.byKey(const Key('recuperar-identificador')),
     matching: find.byType(TextField),
   );
-  await tester.enterText(campo, usuario);
-  await tester.pump();
-  await cerrarTeclado(tester);
+  await escribirTexto(tester, campo, usuario);
   await tocarEn(tester, listaRecuperar, find.byKey(const Key('recuperar-enviar')));
 }
 

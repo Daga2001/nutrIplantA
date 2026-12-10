@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
 
+import 'sesion_test.dart' show escribirTexto;
+
 const mensajeExito =
     'Su cuenta ha sido registrada correctamente. Puede iniciar sesión.';
 const contrasena = 'Uva-Isabella7';
@@ -130,12 +132,12 @@ Future<void> escribir(
   final bloque = find
       .ancestor(of: find.text(etiqueta), matching: find.byType(Column))
       .first;
-  await tester.enterText(
+  // Comprueba que el texto quedó completo (el teclado a veces pierde letras).
+  await escribirTexto(
+    tester,
     find.descendant(of: bloque, matching: find.byType(TextField)),
     valor,
   );
-  await tester.pump();
-  await cerrarTeclado(tester);
 }
 
 /// Cierra el teclado del celular y espera a que termine de bajar.

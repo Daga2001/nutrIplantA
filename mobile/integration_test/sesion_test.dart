@@ -118,9 +118,24 @@ Future<void> escribirCampo(WidgetTester tester, int indice, String valor) async 
     matching: find.byType(TextField),
   );
   await tester.scrollUntilVisible(campo.at(indice), 200, scrollable: listaLogin);
-  await tester.enterText(campo.at(indice), valor);
-  await tester.pump();
-  await cerrarTeclado(tester);
+  await escribirTexto(tester, campo.at(indice), valor);
+}
+
+/// Escribe [valor] y comprueba que quedó completo. A veces el teclado del
+/// celular virtual pierde una letra mientras sube; si pasa, lo vuelve a escribir.
+Future<void> escribirTexto(WidgetTester tester, Finder campo, String valor) async {
+  for (var intento = 1; ; intento++) {
+    await tester.enterText(campo, valor);
+    await tester.pump();
+    await cerrarTeclado(tester);
+    final escrito = tester.widget<TextField>(campo).controller?.text;
+    if (escrito == null || escrito == valor) return;
+    if (intento == 3) {
+      throw TestFailure('El campo quedó con ${escrito.length} caracteres en vez de ${valor.length}');
+    }
+    debugPrint('Aviso: el teclado perdió letras; se escribe otra vez ($intento)');
+    await tester.pump(const Duration(milliseconds: 500));
+  }
 }
 
 Future<void> iniciarSesion(

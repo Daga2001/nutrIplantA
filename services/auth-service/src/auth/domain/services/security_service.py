@@ -153,11 +153,18 @@ class SecurityService:
         return self._totp
 
     async def start_totp(self, user_id: UUID) -> TotpSetup:
-        user = await self._user(user_id)
         totp = self._totp_service()
-        secret, encrypted = totp.new_secret()
-        user.totp_pending_secret_encrypted = encrypted
-        await self._users.save(user)
+        # Fila bloqueada: si la pantalla pide la clave dos veces a la vez, las dos reciben la misma.
+        user = await self._users.find_by_id_for_update(user_id)
+        if user is None or not user.can_login():
+            raise SecurityForbiddenError(MSG_PROFILE_FAILED)
+        pending = totp.reveal(user.totp_pending_secret_encrypted) if user.totp_pending_secret_encrypted else None
+        if pending is not None:
+            secret = pending
+        else:
+            secret, encrypted = totp.new_secret()
+            user.totp_pending_secret_encrypted = encrypted
+            await self._users.save(user)
         cuenta = user.username or user.email or str(user.id)
         return TotpSetup(secret=secret, uri=totp.provisioning_uri(secret, cuenta))
 

@@ -37,5 +37,11 @@ class FernetTotpService(ITotpService):
         secret = pyotp.random_base32()
         return secret, self._fernet.encrypt(secret.encode()).decode()
 
+    def reveal(self, secret_encrypted: str) -> str | None:
+        try:
+            return self._fernet.decrypt(secret_encrypted.encode()).decode()
+        except InvalidToken:
+            return None
+
     def provisioning_uri(self, secret: str, account_name: str) -> str:
         return pyotp.TOTP(secret).provisioning_uri(name=account_name, issuer_name=ISSUER)

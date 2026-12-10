@@ -1,5 +1,5 @@
 /** HU_NTP_05 A5 · W-15c Configurar la app de códigos. */
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon, Tip } from '../auth/LoginPage'
@@ -23,7 +23,11 @@ export default function AppCodigosPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
+  // Se pide la clave una sola vez, aunque React monte la pantalla dos veces en desarrollo.
+  const pedida = useRef(false)
   useEffect(() => {
+    if (pedida.current) return
+    pedida.current = true
     securityApi.iniciarApp().then(setSetup).catch((e) => setError(messageOf(e)))
   }, [])
 
