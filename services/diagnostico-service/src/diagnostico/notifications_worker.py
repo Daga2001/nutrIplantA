@@ -9,6 +9,9 @@ import httpx
 from diagnostico.infrastructure.notifications.novu_account_decision import (
     NovuAccountDecisionProvider,
 )
+from diagnostico.infrastructure.notifications.novu_password_changed import (
+    NovuPasswordChangedProvider,
+)
 from diagnostico.infrastructure.notifications.novu_provider import NovuNotificationProvider
 from diagnostico.infrastructure.notifications.postgres_data import (
     PostgresAccountDecisionData,
@@ -42,12 +45,23 @@ async def main() -> None:
                 login_url=os.getenv("WEB_LOGIN_URL", "http://localhost:3000/login"),
                 base_url=os.getenv("NOVU_BASE_URL", "https://api.novu.co"),
             )
+        # HU_NTP_03: «Su contraseña fue cambiada» (C-02 / C-W02).
+        changed_provider = None
+        if os.getenv("NOVU_PASSWORD_CHANGED_WORKFLOW_ID"):
+            changed_provider = NovuPasswordChangedProvider(
+                client,
+                api_key=os.environ["NOVU_API_KEY"],
+                workflow_id=os.environ["NOVU_PASSWORD_CHANGED_WORKFLOW_ID"],
+                recover_url=os.getenv("WEB_RECOVER_URL", "http://localhost:3000/recuperar"),
+                base_url=os.getenv("NOVU_BASE_URL", "https://api.novu.co"),
+            )
         app = create_worker(
             conninfo=conninfo,
             data=PostgresRegistrationNotificationData(conninfo),
             provider=provider,
             decision_data=PostgresAccountDecisionData(conninfo),
             decision_provider=decision_provider,
+            password_changed_provider=changed_provider,
         )
         async with app.open_async():
             await app.run_worker_async(queues=["notifications"], concurrency=1, delete_jobs="never")

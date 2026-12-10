@@ -13,12 +13,16 @@ from diagnostico.domain.providers.i_account_decision import (
     IAccountDecisionProvider,
 )
 from diagnostico.domain.providers.i_notification_provider import INotificationProvider
+from diagnostico.domain.providers.i_password_emails import IPasswordChangedProvider
 from diagnostico.domain.providers.i_registration_notification_data import (
     IRegistrationNotificationData,
 )
 from diagnostico.domain.providers.notification_failures import TransientNotificationError
 from diagnostico.domain.services.account_decision_notification_service import (
     AccountDecisionNotificationService,
+)
+from diagnostico.domain.services.password_changed_notification_service import (
+    PasswordChangedNotificationService,
 )
 from diagnostico.domain.services.registration_notification_service import (
     RegistrationNotificationService,
@@ -27,6 +31,7 @@ from diagnostico.domain.services.registration_notification_service import (
 logger = logging.getLogger(__name__)
 TASK_NAME = "diagnostico.notifications.researcher_pending_approval"
 ACCOUNT_DECISION_TASK = "diagnostico.notifications.account_decision"
+PASSWORD_CHANGED_TASK = "diagnostico.notifications.password_changed"
 
 
 class NotificationRetry(BaseRetryStrategy):
@@ -54,6 +59,7 @@ def create_worker(
     provider: INotificationProvider,
     decision_data: IAccountDecisionData | None = None,
     decision_provider: IAccountDecisionProvider | None = None,
+    password_changed_provider: IPasswordChangedProvider | None = None,
 ) -> procrastinate.App:
     app = procrastinate.App(
         connector=procrastinate.PsycopgConnector(
@@ -66,6 +72,12 @@ def create_worker(
     @app.task(name=TASK_NAME, queue="notifications", retry=NotificationRetry())
     async def researcher_pending_approval(researcher_id: str, administrator_id: str) -> None:
         await service.deliver(UUID(researcher_id), UUID(administrator_id))
+
+    changed = PasswordChangedNotificationService(data, password_changed_provider)
+
+    @app.task(name=PASSWORD_CHANGED_TASK, queue="notifications", retry=NotificationRetry())
+    async def password_changed(user_id: str, changed_at: str) -> None:
+        await changed.deliver(UUID(user_id), datetime.fromisoformat(changed_at))
 
     if decision_data is not None:
         decisions = AccountDecisionNotificationService(decision_data, decision_provider)

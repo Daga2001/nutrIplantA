@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     novu_base_url: str = Field(default="https://api.novu.co")
     novu_verification_code_email_workflow_id: str | None = Field(default=None)
     novu_verification_code_sms_workflow_id: str | None = Field(default=None)
+    # HU_NTP_03: correo con el enlace para crear una contraseña nueva (C-01 / C-W01).
+    novu_password_reset_workflow_id: str | None = Field(default=None)
 
     # --- Banco de imágenes (HU_NTP_32): Garage por API S3 (ADR-07) ---
     # garage (producción) | local (carpeta, solo desarrollo y pruebas sin Garage)

@@ -171,6 +171,7 @@ def configure_code_provider(app: FastAPI, settings: Settings) -> None:
             api_key=settings.novu_api_key or "",
             email_workflow_id=settings.novu_verification_code_email_workflow_id or "",
             sms_workflow_id=settings.novu_verification_code_sms_workflow_id,
+            reset_link_workflow_id=settings.novu_password_reset_workflow_id,
             base_url=settings.novu_base_url,
         )
 

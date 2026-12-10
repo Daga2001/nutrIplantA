@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     internal_api_token: str | None = Field(default=None, min_length=32)
     # Clave Fernet para cifrar la clave de la app de códigos.
     totp_encryption_key: str | None = Field(default=None)
+    # --- Recuperar la contraseña (HU_NTP_03) ---
+    # Dirección pública de la web: el enlace del correo abre su página «Crear contraseña nueva».
+    public_web_url: str = Field(default="http://localhost:3000")
 
     @property
     def database_url(self) -> str:

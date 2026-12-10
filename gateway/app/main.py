@@ -45,6 +45,8 @@ PUBLIC_PATHS = {
     "/api/v1/auth/refresh",
     # El cierre de sesión funciona con la cookie aunque el access token ya haya vencido.
     "/api/v1/auth/logout",
+    # HU_NTP_03: recuperar la contraseña (sin sesión; el enlace protege el cambio).
+    "/api/v1/auth/recuperar",
     "/api/v1/auth/health",
     "/api/v1/docs",
     "/api/v1/openapi.json",
@@ -104,6 +106,16 @@ refresh_limiter = RegistrationRateLimiter(
     window=int(os.getenv("REFRESH_RATE_WINDOW_SECONDS", "60")),
 )
 LOGIN_RATE_MESSAGE = "No fue posible iniciar sesión. Intente nuevamente."
+# HU_NTP_03 T4: límite sobre «Enviar enlace» (por IP) y sobre la página del enlace.
+recovery_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("RECOVERY_RATE_LIMIT", "10")),
+    window=int(os.getenv("RECOVERY_RATE_WINDOW_SECONDS", "900")),
+)
+recovery_link_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("RECOVERY_LINK_RATE_LIMIT", "30")),
+    window=int(os.getenv("RECOVERY_LINK_RATE_WINDOW_SECONDS", "60")),
+)
+RECOVERY_RATE_MESSAGE = "No fue posible procesar la solicitud de recuperación. Intente nuevamente."
 
 
 @asynccontextmanager
@@ -214,11 +226,16 @@ async def auth_middleware(request: Request, call_next) -> Response:  # type: ign
             limiter = login_limiter
         elif normalized == "/api/v1/auth/refresh":
             limiter = refresh_limiter
+        elif normalized == "/api/v1/auth/recuperar":
+            limiter = recovery_limiter
+        elif normalized.startswith("/api/v1/auth/recuperar/"):
+            limiter = recovery_link_limiter
         if limiter is not None:
             retry_after = limiter.retry_after(request.client.host if request.client else "unknown")
             if retry_after:
+                message = RECOVERY_RATE_MESSAGE if normalized.startswith("/api/v1/auth/recuperar") else LOGIN_RATE_MESSAGE
                 return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
-                                    content={"error": "rate_limited", "message": LOGIN_RATE_MESSAGE})
+                                    content={"error": "rate_limited", "message": message})
 
     # Rutas de health y docs siempre pasan
     if path in {"/api/v1/health", "/", "/api/v1/docs", "/api/v1/openapi.json"}:

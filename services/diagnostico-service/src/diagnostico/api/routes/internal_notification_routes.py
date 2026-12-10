@@ -11,6 +11,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from diagnostico.domain.providers.i_password_emails import PasswordResetLinkMessage
 from diagnostico.domain.providers.i_verification_code_provider import VerificationCodeMessage
 from diagnostico.domain.providers.notification_failures import (
     PermanentNotificationError,
@@ -51,6 +52,30 @@ async def send_verification_code(payload: VerificationCodeRequest, request: Requ
         raise HTTPException(status_code=422, detail="missing_destination")
     try:
         await provider.send_verification_code(VerificationCodeMessage(**payload.model_dump()))
+    except TransientNotificationError as exc:
+        raise HTTPException(status_code=503, detail="notifications_unavailable") from exc
+    except PermanentNotificationError as exc:
+        raise HTTPException(status_code=502, detail="notifications_rejected") from exc
+    return {"status": "accepted"}
+
+
+class PasswordResetLinkRequest(BaseModel):
+    recipient_id: str = Field(max_length=64)
+    recipient_name: str = Field(default="", max_length=100)
+    email: str = Field(min_length=3, max_length=255)
+    link: str = Field(pattern=r"^https?://[^\s]+$", max_length=500)
+    expires_minutes: int = Field(ge=1, le=60)
+
+
+@router.post("/notifications/password-reset-links", status_code=202, dependencies=[INTERNAL])
+async def send_password_reset_link(payload: PasswordResetLinkRequest, request: Request) -> dict[str, str]:
+    """HU_NTP_03: correo con el enlace para crear una contraseña nueva. Se envía siempre (numeral 3)."""
+    provider = request.app.state.code_provider
+    if provider is None:
+        logger.error("password_reset_provider_not_configured")
+        raise HTTPException(status_code=503, detail="notifications_unavailable")
+    try:
+        await provider.send_password_reset_link(PasswordResetLinkMessage(**payload.model_dump()))
     except TransientNotificationError as exc:
         raise HTTPException(status_code=503, detail="notifications_unavailable") from exc
     except PermanentNotificationError as exc:

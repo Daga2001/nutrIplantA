@@ -4,15 +4,16 @@ Data Transfer Objects (DTOs) para el endpoint de registro.
 Validación con Pydantic v2. Los mensajes de error de campo son
 internos; el endpoint los traduce a mensajes en español para el usuario.
 """
-import re
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from auth.domain.models.recovery import PASSWORD_PATTERN
+
 # De 8 a 64 caracteres: mayúscula, minúscula, número y carácter especial.
-_PASSWORD_PATTERN = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^\w\s]|.*_).{8,64}$")
+_PASSWORD_PATTERN = PASSWORD_PATTERN
 
 
 class RegisterRequest(BaseModel):
