@@ -268,3 +268,35 @@ async def test_segundo_paso_inexistente(client):
                                  json={"challenge_id": str(uuid4()), "method": "email"})
     assert response.status_code == 401
     assert response.json()["message"] == "No fue posible iniciar sesión. Intente nuevamente."
+
+
+@pytest.mark.asyncio
+async def test_hu04_sesiones_independientes(client):
+    """HU_NTP_04 T3: cerrar la sesión en un navegador no cierra la de otro."""
+    user = await create_user(UserRole.INVESTIGADOR)
+    first_browser = await client.post("/api/v1/auth/login", json=login_body(user.username, "web"))
+    assert first_browser.status_code == 200
+    web_cookie = client.cookies.get("refresh_token")
+    client.cookies.clear()
+    second = await client.post("/api/v1/auth/login", json=login_body(user.username, "web"))
+    assert second.status_code == 200
+    assert (await client.post("/api/v1/auth/logout")).status_code == 200
+    client.cookies.clear()
+    client.cookies.set("refresh_token", web_cookie, path="/api/v1/auth")
+    assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_hu04_error_tecnico_al_cerrar_sesion(client, monkeypatch):
+    from auth.domain.services.session_service import SessionService
+
+    async def broken(self, jti):  # type: ignore[no-untyped-def]
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(SessionService, "logout", broken)
+    from auth.main import app
+
+    async with AsyncClient(transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="https://testserver") as http:
+        response = await http.post("/api/v1/auth/logout", json={"refresh_token": str(uuid4())})
+    assert response.status_code == 500
+    assert response.json()["message"] == "No fue posible cerrar la sesión. Intente nuevamente."

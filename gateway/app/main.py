@@ -319,15 +319,19 @@ async def proxy(request: Request, path: str) -> Response:
             content={"error": "timeout", "message": "El servicio tardó demasiado en responder"},
         )
 
-    # Filtrar headers de respuesta que no deben propagarse
+    # Filtrar headers de respuesta que no deben propagarse. Set-Cookie puede venir
+    # varias veces (por ejemplo, al borrar la cookie de sesión): se copian todas.
     response_headers = {
         k: v for k, v in response.headers.items()
-        if k.lower() not in {"transfer-encoding", "connection"}
+        if k.lower() not in {"transfer-encoding", "connection", "set-cookie", "content-length"}
     }
 
-    return Response(
+    proxied = Response(
         content=response.content,
         status_code=response.status_code,
         headers=response_headers,
         media_type=response.headers.get("content-type"),
     )
+    for cookie in response.headers.get_list("set-cookie"):
+        proxied.headers.append("set-cookie", cookie)
+    return proxied

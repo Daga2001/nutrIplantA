@@ -37,6 +37,7 @@ from auth.domain.exceptions.login_exceptions import (
 
 logger = logging.getLogger("auth.exception_handler")
 
+LOGOUT_FAILED = "No fue posible cerrar la sesión. Intente nuevamente."
 LOGIN_PATHS = ("/api/v1/auth/login", "/api/v1/auth/login/second-step/code", "/api/v1/auth/login/second-step/verify")
 
 # Código HTTP y código de error estable que leen la web y la app.
@@ -189,6 +190,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "message": "No fue posible completar el registro. Intente nuevamente."
                 if request.url.path.rstrip("/") == "/api/v1/auth/register"
                 else MSG_UNEXPECTED if request.url.path.rstrip("/") in LOGIN_PATHS
+                else LOGOUT_FAILED if request.url.path.rstrip("/") == "/api/v1/auth/logout"
                 else "Error interno del servidor. Intente más tarde",
             },
         )

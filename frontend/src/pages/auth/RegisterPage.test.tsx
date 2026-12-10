@@ -12,7 +12,7 @@ import { AuthProvider } from '../../context/AuthContext'
 import RegisterPage from './RegisterPage'
 import { authApi } from '../../services/api'
 
-vi.mock('../../services/api', () => ({ authApi: { register: vi.fn() } }))
+vi.mock('../../services/api', () => ({ authApi: { register: vi.fn() }, refreshSession: vi.fn(() => Promise.resolve(false)) }))
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()

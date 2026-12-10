@@ -1,0 +1,80 @@
+/* Pantallas de sesión de la web (W-01, W-01b, W-01c) y el armazón con menú lateral (SideW, W-00a, W-00b).
+   Valores tomados de np.css del prototipo «NutrI-PlantA · Diseño mejorado v2». */
+.registration {
+  --brote: #d3eedc;
+  --sup: #ffffff;
+  --cie-t: #0f4c85;
+  --cie-c: #ddebf8;
+  --amb-t: #7a4500;
+  --amb-c: #ffe9bf;
+  --roj-t: #a3161a;
+  --roj-c: #fde6e4;
+  --gri-c: #eceaee;
+}
+.registration .col { display: flex; flex-direction: column; gap: 12px; }
+.registration .col.tight { gap: 6px; }
+.registration .col.roomy { gap: 18px; }
+.registration .h.big { font-size: 32px; }
+.registration .row2 { display: flex; align-items: center; gap: 12px; }
+.registration .row2.wrap, .registration .row2.center { flex-wrap: wrap; }
+.registration .center { justify-content: center; text-align: center; }
+.registration .sm { font-size: 16px; color: var(--uva2); line-height: 1.45; }
+.registration .help { font-size: 16px; color: var(--uva2); line-height: 1.4; }
+.registration .lbl { font-size: 17px; font-weight: 700; color: var(--uva); margin-bottom: 8px; display: inline-flex; gap: 6px; align-items: center; }
+.registration .note.ok { background: var(--brote); color: var(--hoja-osc); }
+.registration .note.amb { background: var(--amb-c); color: var(--amb-t); }
+.registration .note.gry { background: var(--gri-c); color: var(--uva); }
+.registration .note .detail { display: block; font-weight: 400; margin-top: 4px; }
+.registration .btn.txt { background: transparent; color: var(--hoja); min-height: 52px; text-decoration: underline; text-underline-offset: 4px; }
+.registration .btn.txt:hover { background: var(--enves); }
+.registration .btn.start { align-self: flex-start; gap: 8px; }
+.registration .btn .ic { margin-right: 6px; }
+.registration .lock-box { gap: 10px; }
+.registration .lock-time { font-weight: 700; }
+.registration .authc.narrow { max-width: 560px; }
+.registration .as-link { background: none; border: 0; color: var(--hoja); cursor: pointer; padding: 0; font-family: var(--f); align-self: flex-start; }
+.registration .bare { border: 0; padding: 0; margin: 0; }
+.registration .inp.code { font-size: 26px; letter-spacing: 0.3em; font-weight: 700; }
+.registration .opts { display: flex; flex-direction: column; gap: 10px; }
+.registration .opt { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px; border-radius: 16px; border: 2px solid var(--linea); background: var(--sup); color: var(--uva); font-size: 18px; font-weight: 700; cursor: pointer; }
+.registration .opt:hover { border-color: var(--borde); }
+.registration .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.registration .opt:focus-within { outline: 3px solid var(--cie-t); outline-offset: 3px; }
+.registration .opt .dot { width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--borde); flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.registration .opt.on { border-color: var(--hoja); background: #f1faf4; }
+.registration .opt.on .dot { border-color: var(--hoja); }
+.registration .opt.on .dot::after { content: ''; width: 14px; height: 14px; border-radius: 7px; background: var(--hoja); }
+.registration .opt .sub { display: block; font-weight: 400; font-size: 16px; color: var(--uva2); margin-top: 2px; }
+.registration .auth.short { min-height: 0; }
+
+/* Armazón con menú lateral */
+.registration .w { display: flex; flex-wrap: wrap; min-height: 100vh; background: var(--papel); font-size: 17px; }
+.registration .side { flex: 1 1 260px; max-width: 300px; background: var(--enves); display: flex; flex-direction: column; }
+.registration .sidenav { flex: 1; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; min-height: 100%; }
+.registration .sidenav .mark { padding: 4px 12px 20px; display: flex; align-items: center; font-weight: 800; font-size: 22px; color: var(--uva); text-decoration: none; }
+.registration .sl { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 24px; color: var(--uva); font-size: 17px; font-weight: 700; text-decoration: none; background: none; border: 0; font-family: var(--f); cursor: pointer; width: 100%; text-align: left; }
+.registration .sl:hover { background: #e1e9e0; color: var(--uva); }
+.registration .sl.on { background: var(--brote); color: var(--hoja-osc); }
+.registration .who { margin-top: auto; padding: 16px 12px 0; border-top: 1px solid var(--linea); display: flex; flex-direction: column; gap: 2px; }
+.registration .who .name { font-size: 17px; font-weight: 700; }
+.registration .who .sl { margin: 8px -14px 0; width: auto; }
+.registration .main { flex: 999 1 600px; min-width: 0; padding: 32px 40px 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1240px; }
+.registration .wgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+.registration .list { background: var(--sup); border: 1px solid var(--linea); border-radius: 20px; overflow: hidden; }
+.registration .it { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 14px 16px; color: var(--uva); text-decoration: none; }
+.registration .it + .it { border-top: 1px solid var(--linea); }
+.registration .it:hover { background: #fafcf9; color: var(--uva); }
+.registration .it .grow { flex: 1; }
+.registration .it .t { display: block; font-size: 18px; font-weight: 700; line-height: 1.3; }
+.registration .it .s { font-size: 16px; color: var(--uva2); line-height: 1.4; }
+.registration .lead-ic { width: 48px; height: 48px; border-radius: 24px; background: var(--enves); display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--hoja-osc); }
+@media (max-width: 760px) {
+  .registration .side { flex: 1 1 100%; max-width: none; }
+  .registration .sidenav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 12px; gap: 6px; align-items: center; min-height: 0; }
+  .registration .sidenav .mark { padding: 0 12px 0 4px; white-space: nowrap; }
+  .registration .sidenav .sl { white-space: nowrap; flex: none; width: auto; }
+  .registration .who { margin: 0; padding: 0; border: 0; flex-direction: row; align-items: center; }
+  .registration .who .name, .registration .who .sm { display: none; }
+  .registration .who .sl { margin: 0; }
+  .registration .main { padding: 20px 16px 40px; }
+}

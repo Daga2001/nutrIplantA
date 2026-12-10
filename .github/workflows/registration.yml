@@ -115,21 +115,11 @@ jobs:
           (cd services/auth-service && alembic upgrade head)
           psql -h 127.0.0.1 -U postgres -d nutriplanta_test -c 'CREATE SCHEMA IF NOT EXISTS diagnostico'
           (cd services/diagnostico-service && alembic upgrade head)
-      - name: Encender el servicio de cuentas y el gateway
-        run: |
-          JWT_SECRET_KEY="$(openssl rand -hex 32)"
-          export JWT_SECRET_KEY
-          (cd services/auth-service && nohup uvicorn auth.main:app --host 127.0.0.1 --port 8001 > "$RUNNER_TEMP/auth-service.log" 2>&1 &)
-          (cd gateway && AUTH_SERVICE_URL=http://127.0.0.1:8001 DIAGNOSTICO_SERVICE_URL=http://127.0.0.1:8002 \
-            REGISTRATION_RATE_LIMIT=200 USERNAME_AVAILABILITY_RATE_LIMIT=500 PYTHONPATH=. \
-            nohup uvicorn app.main:app --host 127.0.0.1 --port 18000 --no-proxy-headers > "$RUNNER_TEMP/gateway.log" 2>&1 &)
-          for intento in $(seq 1 30); do
-            if curl -sf 'http://127.0.0.1:18000/api/v1/auth/usernames/availability?username=prueba'; then exit 0; fi
-            sleep 2
-          done
-          echo 'El servidor no respondió a tiempo.'
-          cat "$RUNNER_TEMP/auth-service.log" "$RUNNER_TEMP/gateway.log"
-          exit 1
+      - name: Encender el servidor (cuentas, notificaciones con buzón de prueba y gateway)
+        run: bash scripts/dev/encender_servidor_robot.sh
+      - name: Crear las cuentas de prueba
+        working-directory: services/auth-service
+        run: bash ../../scripts/dev/preparar_cuentas_robot.sh
       - name: Compilar la app con la prueba robot
         working-directory: mobile
         run: |
@@ -167,5 +157,76 @@ jobs:
             mobile/build/capturas/
             mobile/build/video/
             ${{ runner.temp }}/auth-service.log
+            ${{ runner.temp }}/diagnostico-service.log
             ${{ runner.temp }}/gateway.log
+          if-no-files-found: warn
+
+  web-robot:
+    # Prueba robot de la web: un navegador Chromium usa la plataforma como una
+    # persona (iniciar sesión, segundo paso, bloqueo, cerrar sesión, registro)
+    # contra el servidor real. Guarda capturas como evidencia.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: nutriplanta_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: '5432'
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ''
+      POSTGRES_DB: nutriplanta_test
+      APP_ENV: development
+      LOG_LEVEL: INFO
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '24', cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - name: Instalar el servidor
+        run: pip install -e 'services/auth-service[dev]' -e 'services/diagnostico-service[dev]' -r gateway/requirements.txt
+      - name: Preparar la base de datos
+        run: |
+          psql -h 127.0.0.1 -U postgres -d nutriplanta_test -c 'CREATE SCHEMA auth'
+          (cd services/auth-service && alembic upgrade head)
+          psql -h 127.0.0.1 -U postgres -d nutriplanta_test -c 'CREATE SCHEMA IF NOT EXISTS diagnostico'
+          (cd services/diagnostico-service && alembic upgrade head)
+      - name: Encender el servidor (cuentas, notificaciones con buzón de prueba y gateway)
+        run: bash scripts/dev/encender_servidor_robot.sh
+      - name: Crear las cuentas de prueba
+        working-directory: services/auth-service
+        run: bash ../../scripts/dev/preparar_cuentas_robot.sh
+      - name: Instalar la web y el navegador de pruebas
+        working-directory: frontend
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Encender la web
+        working-directory: frontend
+        run: |
+          API_PROXY_TARGET=http://127.0.0.1:18000 nohup npx vite --port 15173 --host 127.0.0.1 --strictPort > "$RUNNER_TEMP/web.log" 2>&1 &
+          for intento in $(seq 1 30); do curl -sf http://127.0.0.1:15173/login >/dev/null && exit 0; sleep 2; done
+          cat "$RUNNER_TEMP/web.log"; exit 1
+      - name: Correr la prueba robot de la web
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_CHROMIUM: ''
+          DIAGNOSTICO_INTERNAL_URL: http://127.0.0.1:8002
+          EVIDENCE_DIR: ${{ github.workspace }}/frontend/test-results/evidence
+        run: npx playwright test e2e/login-flow.spec.ts e2e/registration-flow.spec.ts --reporter=line
+      - name: Guardar capturas y registros del servidor
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robot-web
+          path: |
+            frontend/test-results/
+            ${{ runner.temp }}/auth-service.log
+            ${{ runner.temp }}/diagnostico-service.log
+            ${{ runner.temp }}/gateway.log
+            ${{ runner.temp }}/web.log
           if-no-files-found: warn
