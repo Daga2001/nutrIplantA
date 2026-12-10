@@ -90,8 +90,21 @@ def _login_error_response(exc: LoginError) -> JSONResponse:
     return JSONResponse(status_code=status, content=content, headers=headers)
 
 
+SECURITY_PATHS_PREFIX = "/api/v1/auth/me/"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """Registrar todos los handlers de excepciones."""
+    from auth.domain.exceptions.security_exceptions import MSG_PROFILE_FAILED, SecurityError
+
+    @app.exception_handler(SecurityError)
+    async def security_error(request: Request, exc: SecurityError) -> JSONResponse:
+        content: dict[str, object] = {"error": type(exc).__name__, "message": exc.message}
+        if exc.field:
+            content["field"] = exc.field
+        if exc.retry_after is not None:
+            content["retry_after"] = exc.retry_after
+        return JSONResponse(status_code=exc.status, content=content, headers={"Cache-Control": "no-store"})
 
     @app.exception_handler(AccountDecisionError)
     async def account_decision_error(request: Request, exc: AccountDecisionError) -> JSONResponse:
@@ -183,6 +196,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             })
         if request.url.path.startswith(ACCOUNT_PATHS_PREFIX):
             return JSONResponse(status_code=422, content={"error": "validation_error", "message": ACCOUNT_FAILED})
+        if request.url.path.startswith(SECURITY_PATHS_PREFIX):
+            return JSONResponse(status_code=422, content={"error": "validation_error", "message": MSG_PROFILE_FAILED})
         if request.url.path.rstrip("/") in LOGIN_PATHS:
             # El caso de uso valida los campos del formulario; esto solo ocurre con peticiones mal formadas.
             return JSONResponse(status_code=422, headers={"Cache-Control": "no-store"}, content={
@@ -212,6 +227,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 else MSG_UNEXPECTED if request.url.path.rstrip("/") in LOGIN_PATHS
                 else LOGOUT_FAILED if request.url.path.rstrip("/") == "/api/v1/auth/logout"
                 else ACCOUNT_FAILED if request.url.path.startswith(ACCOUNT_PATHS_PREFIX)
+                else MSG_PROFILE_FAILED if request.url.path.startswith(SECURITY_PATHS_PREFIX)
                 else "Error interno del servidor. Intente más tarde",
             },
         )

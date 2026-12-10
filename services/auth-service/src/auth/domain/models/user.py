@@ -61,6 +61,8 @@ class User:
     totp_confirmed_at: datetime | None = None
     # Último intervalo de 30 s aceptado, para que un código no sirva dos veces.
     totp_last_step: int | None = None
+    # Clave nueva mientras la persona la configura en su app (M-20e, W-15c); cifrada.
+    totp_pending_secret_encrypted: str | None = None
     # Primer administrador (DAS 2.1): se crea por terminal y la aplicación no lo modifica.
     is_superadmin: bool = False
 

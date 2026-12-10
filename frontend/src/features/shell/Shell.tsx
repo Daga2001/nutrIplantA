@@ -22,10 +22,12 @@ export const NAV_BY_ROLE: Partial<Record<Role, NavItem[]>> = {
   INVESTIGADOR: [
     { to: '/inicio', label: 'Inicio', icon: 'home' },
     { to: '/dataset', label: 'Dataset de entrenamiento', icon: 'photo_library' },
+    { to: '/perfil', label: 'Mi perfil', icon: 'person' },
   ],
   ADMIN: [
     { to: '/inicio', label: 'Inicio', icon: 'home' },
     { to: '/admin/cuentas', label: 'Cuentas por aprobar', icon: 'how_to_reg' },
+    { to: '/perfil', label: 'Mi perfil', icon: 'person' },
   ],
 }
 

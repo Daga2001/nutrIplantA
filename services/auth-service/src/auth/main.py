@@ -16,6 +16,7 @@ from auth.api.availability_privacy import configure_availability_log_privacy
 from auth.api.exception_handler import register_exception_handlers
 from auth.api.routes.admin_routes import router as admin_router
 from auth.api.routes.auth_routes import router as auth_router
+from auth.api.routes.security_routes import router as security_router
 from auth.api.routes.session_routes import router as session_router
 from auth.container import Container
 from auth.infrastructure.observability import trace_id_var
@@ -82,3 +83,4 @@ app.include_router(session_router)
 
 # Registrar rutas de admin (gestión de usuarios, etc.)
 app.include_router(admin_router)
+app.include_router(security_router)

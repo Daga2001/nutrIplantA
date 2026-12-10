@@ -7,6 +7,8 @@ import HomePage from './features/shell/HomePage'
 import AccountsPage from './features/admin/AccountsPage'
 import DatasetPage from './features/dataset/DatasetPage'
 import CargarMuestraPage from './features/dataset/CargarMuestraPage'
+import ProfilePage from './features/profile/ProfilePage'
+import AppCodigosPage from './features/profile/AppCodigosPage'
 import type { Role } from './features/auth/session'
 
 // A4: la web es para investigadores y administradores.
@@ -44,6 +46,8 @@ function AppRoutes() {
       <Route path="/admin/cuentas" element={<RequireAuth roles={['ADMIN']}><AccountsPage /></RequireAuth>} />
       <Route path="/dataset" element={<RequireAuth roles={['INVESTIGADOR']}><DatasetPage /></RequireAuth>} />
       <Route path="/dataset/cargar" element={<RequireAuth roles={['INVESTIGADOR']}><CargarMuestraPage /></RequireAuth>} />
+      <Route path="/perfil" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+      <Route path="/perfil/app-codigos" element={<RequireAuth><AppCodigosPage /></RequireAuth>} />
       <Route path="*" element={<Navigate to="/inicio" replace />} />
     </Routes>
   )

@@ -6,6 +6,7 @@ privada entre servicios (sin pasar por el gateway), que envíe el correo o el SM
 El código viaja solo en esta petición; nunca se guarda en claro ni en una cola.
 """
 import logging
+from collections.abc import Mapping
 
 import httpx
 
@@ -13,12 +14,13 @@ from auth.domain.exceptions.login_exceptions import CodeDeliveryError
 from auth.domain.models.login import SecondStepMethod
 from auth.domain.models.user import User
 from auth.domain.repositories.i_login_security import IVerificationCodeSender
+from auth.domain.repositories.i_security import IPhoneCodeSender
 
 logger = logging.getLogger(__name__)
 PATH = "/internal/v1/notifications/verification-codes"
 
 
-class HttpVerificationCodeSender(IVerificationCodeSender):
+class HttpVerificationCodeSender(IVerificationCodeSender, IPhoneCodeSender):
     def __init__(self, base_url: str | None, token: str | None, client: httpx.AsyncClient | None = None) -> None:
         self._base_url = (base_url or "").rstrip("/")
         self._token = token or ""
@@ -42,6 +44,25 @@ class HttpVerificationCodeSender(IVerificationCodeSender):
             "code": code,
             "expires_minutes": minutes,
         }
+        await self._post(body)
+
+    async def send_phone_check(self, user: User, phone: str, code: str, minutes: int) -> None:
+        """HU_NTP_05 A3: el celular todavía no está verificado; el código va a ese número."""
+        if not self._base_url or not self._token:
+            logger.error("verification_code_sender_not_configured")
+            raise CodeDeliveryError()
+        await self._post({
+            "purpose": "phone",
+            "channel": "sms",
+            "recipient_id": str(user.id),
+            "recipient_name": user.full_name.split(" ")[0] if user.full_name else "",
+            "email": None,
+            "phone": phone,
+            "code": code,
+            "expires_minutes": minutes,
+        })
+
+    async def _post(self, body: Mapping[str, object]) -> None:
         headers = {"X-Internal-Token": self._token}
         try:
             if self._client is not None:

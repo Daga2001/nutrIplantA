@@ -47,6 +47,7 @@ class PostgresUserRepository(IUserRepository):
             existing.totp_secret_encrypted = user.totp_secret_encrypted
             existing.totp_confirmed_at = user.totp_confirmed_at
             existing.totp_last_step = user.totp_last_step
+            existing.totp_pending_secret_encrypted = user.totp_pending_secret_encrypted
             existing.is_superadmin = user.is_superadmin
 
         try:
@@ -120,6 +121,7 @@ class PostgresUserRepository(IUserRepository):
             totp_secret_encrypted=db_user.totp_secret_encrypted,
             totp_confirmed_at=db_user.totp_confirmed_at,
             totp_last_step=db_user.totp_last_step,
+            totp_pending_secret_encrypted=db_user.totp_pending_secret_encrypted,
             is_superadmin=db_user.is_superadmin,
             email=db_user.email,
             full_name=db_user.full_name,
@@ -144,6 +146,7 @@ class PostgresUserRepository(IUserRepository):
             totp_secret_encrypted=user.totp_secret_encrypted,
             totp_confirmed_at=user.totp_confirmed_at,
             totp_last_step=user.totp_last_step,
+            totp_pending_secret_encrypted=user.totp_pending_secret_encrypted,
             is_superadmin=user.is_superadmin,
             email=user.email,
             full_name=user.full_name,
