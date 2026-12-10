@@ -115,12 +115,37 @@ Future<void> escribir(
     valor,
   );
   await tester.pump();
+  await cerrarTeclado(tester);
 }
 
+/// Cierra el teclado del celular y espera a que termine de bajar.
+/// Mientras el teclado sube o baja, la pantalla cambia de tamaño y lo que el
+/// robot iba a tocar se puede mover o salir de la vista.
+Future<void> cerrarTeclado(WidgetTester tester) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  final fin = DateTime.now().add(const Duration(seconds: 5));
+  while (DateTime.now().isBefore(fin)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (tester.view.viewInsets.bottom == 0) break;
+  }
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Toca [buscado]. Si justo antes del toque la pantalla se movió y ya no está
+/// a la vista, lo vuelve a buscar (hasta 4 intentos).
 Future<void> tocar(WidgetTester tester, Finder buscado) async {
-  await mostrar(tester, buscado);
-  await tester.tap(buscado);
-  await tester.pump();
+  for (var intento = 1; ; intento++) {
+    await mostrar(tester, buscado);
+    if (buscado.evaluate().isNotEmpty) {
+      await tester.tap(buscado);
+      await tester.pump();
+      return;
+    }
+    if (intento == 4) {
+      throw TestFailure('No se pudo tocar, no está en pantalla: $buscado');
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+  }
 }
 
 Future<void> llenarFormulario(
