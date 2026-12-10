@@ -1,15 +1,16 @@
 """
 Crear una cuenta desde la terminal del servidor.
 
-Sirve para crear el primer administrador (no hay registro público de
-administradores) y para preparar cuentas de prueba en las pruebas robot.
+Sirve para crear el primer administrador, el superadministrador (DAS 2.1; no
+hay registro público de administradores y la aplicación no lo puede modificar
+ni eliminar) y para preparar cuentas de prueba en las pruebas robot.
 La contraseña se lee de la variable NEW_USER_PASSWORD para que no quede en el
 historial de la terminal.
 
 Ejemplo:
     NEW_USER_PASSWORD='...' python -m auth.tools.create_user \\
         --role ADMIN --username diego.pardo --full-name "Diego Pardo" \\
-        --email diego.pardo@correounivalle.edu.co
+        --email diego.pardo@correounivalle.edu.co --superadmin
 """
 import argparse
 import asyncio
@@ -38,6 +39,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--two-factor", action="store_true", help="Activar la verificación en dos pasos")
     parser.add_argument("--phone", help="Celular en formato internacional, por ejemplo +573001234567")
     parser.add_argument("--phone-verified", action="store_true")
+    parser.add_argument("--superadmin", action="store_true",
+                        help="Primer administrador (DAS 2.1): la aplicación no lo puede modificar ni eliminar")
     return parser.parse_args(argv)
 
 
@@ -62,7 +65,10 @@ async def create(args: argparse.Namespace, password: str) -> User:
                 two_factor_enabled=args.two_factor,
                 phone=args.phone,
                 phone_verified_at=now if args.phone and args.phone_verified else None,
+                is_superadmin=args.superadmin,
             )
+            if args.superadmin and user.role != UserRole.ADMIN:
+                raise SystemExit("El superadministrador debe tener rol ADMIN.")
             await repo.save(user)
             await session.commit()
             return user

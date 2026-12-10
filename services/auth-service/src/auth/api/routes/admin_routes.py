@@ -3,23 +3,31 @@ Endpoints de administración de usuarios y /me.
 Sprint 7 — HU-18, HU-19, HU-20.
 Sprint 8 — HU-15 (/me).
 """
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from auth.api.dependencies import (
+    get_account_approval_service,
     get_admin_service,
     get_current_claims,
     get_user_repository,
     require_admin,
 )
 from auth.api.dtos.admin_dto import (
-    AprobarUsuarioRequest,
+    DecisionResponse,
     MeResponse,
+    PendingAccountDto,
+    PendingPageResponse,
     ReactivarUsuarioRequest,
+    RejectRequest,
     UserAdminResponse,
 )
+from auth.domain.exceptions.account_exceptions import MSG_APPROVED, MSG_EMPTY, MSG_REJECTED
+from auth.domain.models.account_decision import PendingSort
 from auth.domain.models.user import User
+from auth.domain.services.account_approval_service import AccountApprovalService
 from auth.domain.services.admin_service import AdminService
 from auth.infrastructure.persistence.postgres_user_repository import (
     PostgresUserRepository,
@@ -82,50 +90,7 @@ async def listar_usuarios(
     return [_user_to_response(u) for u in users]
 
 
-@router.get(
-    "/api/v1/admin/users/pendientes",
-    response_model=list[UserAdminResponse],
-    summary="Listar usuarios pendientes de aprobación (HU-19)",
-)
-async def listar_pendientes(
-    _: dict[str, object] = Depends(require_admin),
-    service: AdminService = Depends(get_admin_service),
-) -> list[UserAdminResponse]:
-    """Listar usuarios en estado PENDIENTE_APROBACION."""
-    users = await service.listar_pendientes()
-    return [_user_to_response(u) for u in users]
 
-
-@router.post(
-    "/api/v1/admin/users/{user_id}/aprobar",
-    response_model=UserAdminResponse,
-    summary="Aprobar usuario (HU-19)",
-)
-async def aprobar_usuario(
-    user_id: UUID,
-    payload: AprobarUsuarioRequest,
-    _: dict[str, object] = Depends(require_admin),
-    service: AdminService = Depends(get_admin_service),
-) -> UserAdminResponse:
-    """Aprobar un usuario asignándole un rol."""
-    user = await service.aprobar(user_id, payload.rol)
-    return _user_to_response(user)
-
-
-@router.post(
-    "/api/v1/admin/users/{user_id}/rechazar",
-    response_model=UserAdminResponse,
-    status_code=status.HTTP_200_OK,
-    summary="Rechazar usuario",
-)
-async def rechazar_usuario(
-    user_id: UUID,
-    _: dict[str, object] = Depends(require_admin),
-    service: AdminService = Depends(get_admin_service),
-) -> UserAdminResponse:
-    """Rechazar un usuario pendiente."""
-    user = await service.rechazar(user_id)
-    return _user_to_response(user)
 
 
 @router.post(
@@ -157,3 +122,61 @@ async def reactivar_usuario(
     """Reactivar un usuario desactivado."""
     user = await service.reactivar(user_id, payload.rol)
     return _user_to_response(user)
+
+
+
+# ============================================================
+# HU_NTP_42 — Cuentas por aprobar (W-16 y W-16b)
+# ============================================================
+@router.get(
+    "/api/v1/admin/accounts/pending",
+    response_model=PendingPageResponse,
+    summary="Cuentas de investigador pendientes de aprobación (HU_NTP_42)",
+)
+async def pending_accounts(
+    page: int = Query(default=1, ge=1),
+    sort: PendingSort = Query(default=PendingSort.REGISTRADA),
+    direction: Literal["asc", "desc"] = Query(default="asc"),
+    _: dict[str, object] = Depends(require_admin),
+    service: AccountApprovalService = Depends(get_account_approval_service),
+) -> PendingPageResponse:
+    result = await service.list_pending(page, sort, direction == "desc")
+    return PendingPageResponse(
+        items=[PendingAccountDto(**item.__dict__) for item in result.items],
+        page=result.page,
+        page_size=result.page_size,
+        total=result.total,
+        pages=result.pages,
+        message=MSG_EMPTY if result.total == 0 else None,
+    )
+
+
+@router.post(
+    "/api/v1/admin/accounts/{user_id}/approve",
+    response_model=DecisionResponse,
+    summary="Aprobar la cuenta de un investigador (HU_NTP_42)",
+    responses={409: {"description": "La cuenta ya fue atendida."}},
+)
+async def approve_account(
+    user_id: UUID,
+    claims: dict[str, object] = Depends(require_admin),
+    service: AccountApprovalService = Depends(get_account_approval_service),
+) -> DecisionResponse:
+    await service.approve(UUID(str(claims["sub"])), user_id)
+    return DecisionResponse(message=MSG_APPROVED)
+
+
+@router.post(
+    "/api/v1/admin/accounts/{user_id}/reject",
+    response_model=DecisionResponse,
+    summary="Rechazar la cuenta de un investigador con un motivo (HU_NTP_42)",
+    responses={409: {"description": "La cuenta ya fue atendida."}, 422: {"description": "Falta el motivo."}},
+)
+async def reject_account(
+    user_id: UUID,
+    payload: RejectRequest,
+    claims: dict[str, object] = Depends(require_admin),
+    service: AccountApprovalService = Depends(get_account_approval_service),
+) -> DecisionResponse:
+    await service.reject(UUID(str(claims["sub"])), user_id, payload.reason)
+    return DecisionResponse(message=MSG_REJECTED)

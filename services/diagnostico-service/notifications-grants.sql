@@ -9,6 +9,8 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA procrastinate TO :"auth_producer_role";
 
 GRANT USAGE ON SCHEMA auth, procrastinate TO :"notification_worker_role";
 GRANT SELECT (id, full_name, email, role, status, created_at) ON auth.users TO :"notification_worker_role";
+-- HU_NTP_42: el worker lee la decisión para enviar C-W03 o C-W04.
+GRANT SELECT (id, user_id, decision, reason, decided_at) ON auth.account_decisions TO :"notification_worker_role";
 GRANT SELECT, UPDATE ON procrastinate.procrastinate_jobs TO :"notification_worker_role";
 GRANT SELECT, INSERT ON procrastinate.procrastinate_events TO :"notification_worker_role";
 GRANT SELECT, INSERT, UPDATE, DELETE ON procrastinate.procrastinate_workers TO :"notification_worker_role";

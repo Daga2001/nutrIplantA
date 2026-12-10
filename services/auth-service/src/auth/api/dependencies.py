@@ -10,13 +10,20 @@ from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.config import Settings
+from auth.domain.services.account_approval_service import AccountApprovalService
 from auth.domain.services.admin_service import AdminService
 from auth.domain.services.auth_service import AuthService
 from auth.domain.services.login_service import LoginService
 from auth.domain.services.session_service import SessionService
 from auth.domain.services.token_service import TokenService
+from auth.infrastructure.notifications.account_decision_queue import (
+    ProcrastinateAccountDecisionQueue,
+)
 from auth.infrastructure.notifications.http_code_sender import HttpVerificationCodeSender
 from auth.infrastructure.notifications.procrastinate_queue import ProcrastinateRegistrationQueue
+from auth.infrastructure.persistence.postgres_account_approval import (
+    PostgresAccountApprovalRepository,
+)
 from auth.infrastructure.persistence.postgres_login_security import (
     PostgresLoginAttemptRepository,
     PostgresLoginChallengeRepository,
@@ -105,6 +112,18 @@ async def get_login_service(
         code_sender=HttpVerificationCodeSender(settings.diagnostico_internal_url, settings.internal_api_token),
         totp=FernetTotpService(settings.totp_encryption_key) if settings.totp_encryption_key else None,
         transaction=SessionTransaction(session),
+    )
+
+
+async def get_account_approval_service(
+    user_repository: PostgresUserRepository = Depends(get_user_repository),
+    session: AsyncSession = Depends(get_db_session),
+) -> AccountApprovalService:
+    """HU_NTP_42: aprobar o rechazar cuentas de investigador."""
+    return AccountApprovalService(
+        user_repository,
+        PostgresAccountApprovalRepository(session),
+        ProcrastinateAccountDecisionQueue(session),
     )
 
 

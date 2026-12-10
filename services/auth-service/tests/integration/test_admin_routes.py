@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from auth.api.dependencies import (
@@ -39,14 +39,6 @@ class FakeAdminService:
     async def listar_todos(self):
         return [FakeUser(), FakeUser()]
 
-    async def aprobar(self, user_id, rol):
-        if str(user_id).startswith("0000"):
-            raise HTTPException(status_code=404, detail="Usuario no encontrado")
-        if rol == "INVALIDO":
-            raise ValueError("Rol inválido")
-        user = FakeUser(id=user_id)
-        user.role = rol
-        return user
 
 
 @pytest.fixture
@@ -93,38 +85,6 @@ async def test_listar_usuarios(test_app):
     assert len(data) == 2
 
 
-@pytest.mark.asyncio
-async def test_aprobar_usuario(test_app):
-    user_id = str(uuid.uuid4())
-
-    async with AsyncClient(
-        transport=ASGITransport(app=test_app), base_url="http://test"
-    ) as client:
-        response = await client.post(
-            f"/api/v1/admin/users/{user_id}/aprobar",
-            json={"rol": "ADMIN"},
-            headers={"Authorization": "Bearer faketoken"},
-        )
-
-    assert response.status_code == 200
-    data = response.json()
-    assert data["role"] == "ADMIN"
-
-
-@pytest.mark.asyncio
-async def test_aprobar_usuario_no_existe(test_app):
-    user_id = "00000000-0000-0000-0000-000000000000"
-
-    async with AsyncClient(
-        transport=ASGITransport(app=test_app), base_url="http://test"
-    ) as client:
-        response = await client.post(
-            f"/api/v1/admin/users/{user_id}/aprobar",
-            json={"rol": "ADMIN"},
-            headers={"Authorization": "Bearer faketoken"},
-        )
-
-    assert response.status_code == 404
 
 
 @pytest.mark.asyncio

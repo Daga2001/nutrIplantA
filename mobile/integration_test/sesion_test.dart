@@ -79,13 +79,28 @@ Future<void> cerrarTeclado(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// Baja (o sube) por [lista] hasta [buscado] y lo toca.
+/// Baja (o sube) por [lista] hasta [buscado] y lo toca. Si justo antes del
+/// toque el teclado movió la pantalla y ya no está, lo vuelve a buscar.
 Future<void> tocarEn(WidgetTester tester, Finder lista, Finder buscado) async {
-  await tester.scrollUntilVisible(buscado, 250, scrollable: lista);
-  await tester.ensureVisible(buscado);
-  await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(buscado);
-  await tester.pump();
+  for (var intento = 1; ; intento++) {
+    await cerrarTeclado(tester);
+    try {
+      await tester.scrollUntilVisible(buscado, 250, scrollable: lista);
+      await tester.ensureVisible(buscado);
+      await tester.pump(const Duration(milliseconds: 300));
+    } on StateError {
+      // La lista se reconstruyó mientras bajaba: se intenta de nuevo.
+    }
+    if (buscado.evaluate().isNotEmpty) {
+      await tester.tap(buscado);
+      await tester.pump();
+      return;
+    }
+    if (intento == 4) {
+      throw TestFailure('No se pudo tocar, no está en pantalla: $buscado');
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+  }
 }
 
 /// Sube al principio de la lista, donde aparecen los avisos.

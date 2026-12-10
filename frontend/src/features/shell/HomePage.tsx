@@ -1,5 +1,5 @@
 /** W-00a Inicio del investigador y W-00b Inicio del administrador. */
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { Icon } from '../auth/LoginPage'
 
@@ -36,6 +36,22 @@ export default function HomePage() {
         </h1>
         <p className="lead">{lead}</p>
       </div>
+      {user.role === 'ADMIN' && (
+        <div className="wgrid">
+          <div className="list">
+            <Link className="it" to="/admin/cuentas">
+              <span className="lead-ic">
+                <Icon>how_to_reg</Icon>
+              </span>
+              <span className="grow">
+                <span className="t">Cuentas por aprobar</span>
+                <span className="s">Investigadores recién registrados</span>
+              </span>
+              <Icon>chevron_right</Icon>
+            </Link>
+          </div>
+        </div>
+      )}
     </>
   )
 }

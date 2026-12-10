@@ -20,7 +20,10 @@ export interface NavItem {
 /** Secciones construidas por rol. Se agregan a medida que se terminan las historias. */
 export const NAV_BY_ROLE: Partial<Record<Role, NavItem[]>> = {
   INVESTIGADOR: [{ to: '/inicio', label: 'Inicio', icon: 'home' }],
-  ADMIN: [{ to: '/inicio', label: 'Inicio', icon: 'home' }],
+  ADMIN: [
+    { to: '/inicio', label: 'Inicio', icon: 'home' },
+    { to: '/admin/cuentas', label: 'Cuentas por aprobar', icon: 'how_to_reg' },
+  ],
 }
 
 export const ROLE_TEXT: Record<Role, string> = {

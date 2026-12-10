@@ -78,3 +78,30 @@
   .registration .who .sl { margin: 0; }
   .registration .main { padding: 20px 16px 40px; }
 }
+
+/* Tablas, paginación y cuadros de diálogo (W-16 y W-16b) */
+.registration .h2 { font-size: 23px; line-height: 1.3; font-weight: 800; margin: 0; }
+.registration .tw { background: var(--sup); border: 1px solid var(--linea); border-radius: 20px; overflow-x: auto; }
+.registration .t { width: 100%; border-collapse: collapse; font-size: 16px; min-width: 760px; }
+.registration .t th { text-align: left; font-weight: 700; color: var(--uva2); font-size: 15px; padding: 14px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+.registration .t th.n, .registration .t td.n { text-align: right; }
+.registration .t td { padding: 12px 14px; border-top: 1px solid var(--linea); vertical-align: middle; }
+.registration .t tr:first-child td { border-top: 0; }
+.registration .srt { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: -10px 0; padding: 0 6px 0 0; border: 0; border-radius: 10px; background: transparent; font-family: var(--f); font-size: 15px; font-weight: 700; color: var(--uva2); cursor: pointer; white-space: nowrap; }
+.registration .srt:hover { background: var(--enves); color: var(--uva); }
+.registration .srt .ic { font-size: 20px; color: var(--borde); }
+.registration th[aria-sort] .srt { color: var(--uva); }
+.registration th[aria-sort] .srt .ic { color: var(--hoja); }
+.registration .ra { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: nowrap; }
+.registration .act { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 24px; border: 2px solid var(--linea); background: var(--sup); color: var(--uva); font-family: var(--f); font-size: 16px; font-weight: 700; cursor: pointer; }
+.registration .act:hover { background: var(--enves); }
+.registration .btn.sm-btn { min-height: 44px; font-size: 16px; padding: 0 16px; }
+.registration .btn.ink { background: var(--uva); color: #fff; }
+.registration .btn.ink:hover { background: #000; }
+.registration .ic.s { font-size: 20px; }
+.registration .pager { display: flex; align-items: center; gap: 12px; justify-content: flex-end; flex-wrap: wrap; font-size: 16px; color: var(--uva2); }
+.registration .ov { position: fixed; inset: 0; background: rgba(29, 22, 34, 0.6); z-index: 20; display: flex; flex-direction: column; padding: 20px; overflow-y: auto; }
+.registration .dlg { background: var(--sup); border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 12px 32px rgba(29, 22, 34, 0.28); max-width: 560px; width: 100%; align-self: center; margin-top: 40px; }
+.registration textarea.inp { min-height: 112px; padding: 14px 16px; line-height: 1.45; resize: vertical; font: inherit; width: 100%; }
+.registration .t .stk { position: sticky; right: 0; z-index: 1; background: var(--sup); box-shadow: inset 1px 0 0 var(--linea); }
+.registration .t td.nowrap { white-space: nowrap; }

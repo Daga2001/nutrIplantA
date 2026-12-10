@@ -61,6 +61,8 @@ class User:
     totp_confirmed_at: datetime | None = None
     # Último intervalo de 30 s aceptado, para que un código no sirva dos veces.
     totp_last_step: int | None = None
+    # Primer administrador (DAS 2.1): se crea por terminal y la aplicación no lo modifica.
+    is_superadmin: bool = False
 
     @property
     def has_verified_phone(self) -> bool:

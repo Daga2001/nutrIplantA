@@ -227,7 +227,7 @@ jobs:
           PLAYWRIGHT_CHROMIUM: ''
           DIAGNOSTICO_INTERNAL_URL: http://127.0.0.1:8002
           EVIDENCE_DIR: ${{ github.workspace }}/frontend/test-results/evidence
-        run: npx playwright test e2e/login-flow.spec.ts e2e/registration-flow.spec.ts --reporter=line
+        run: npx playwright test e2e/login-flow.spec.ts e2e/accounts-flow.spec.ts e2e/registration-flow.spec.ts --reporter=line
       - name: Guardar capturas y registros del servidor
         if: always()
         uses: actions/upload-artifact@v4

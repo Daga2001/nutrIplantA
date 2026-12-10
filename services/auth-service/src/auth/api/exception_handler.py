@@ -17,6 +17,14 @@ from auth.domain.exceptions import (
     UsernameAlreadyRegisteredError,
     UserNotFoundError,
 )
+from auth.domain.exceptions.account_exceptions import (
+    MSG_FAILED as ACCOUNT_FAILED,
+)
+from auth.domain.exceptions.account_exceptions import (
+    AccountAlreadyHandledError,
+    AccountDecisionError,
+    RejectionReasonRequiredError,
+)
 from auth.domain.exceptions.login_exceptions import (
     MSG_UNEXPECTED,
     AccountPendingError,
@@ -36,6 +44,7 @@ from auth.domain.exceptions.login_exceptions import (
 )
 
 logger = logging.getLogger("auth.exception_handler")
+ACCOUNT_PATHS_PREFIX = "/api/v1/admin/accounts"
 
 LOGOUT_FAILED = "No fue posible cerrar la sesión. Intente nuevamente."
 LOGIN_PATHS = ("/api/v1/auth/login", "/api/v1/auth/login/second-step/code", "/api/v1/auth/login/second-step/verify")
@@ -83,6 +92,15 @@ def _login_error_response(exc: LoginError) -> JSONResponse:
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Registrar todos los handlers de excepciones."""
+
+    @app.exception_handler(AccountDecisionError)
+    async def account_decision_error(request: Request, exc: AccountDecisionError) -> JSONResponse:
+        status, code = (
+            (409, "already_handled") if isinstance(exc, AccountAlreadyHandledError)
+            else (422, "reason_required") if isinstance(exc, RejectionReasonRequiredError)
+            else (403, "forbidden")
+        )
+        return JSONResponse(status_code=status, content={"error": code, "message": exc.message})
 
     @app.exception_handler(LoginError)
     async def login_error(request: Request, exc: LoginError) -> JSONResponse:
@@ -163,6 +181,8 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "error": "validation_error", "fields": fields,
                 "message": "Todos los campos obligatorios deben ser diligenciados." if missing else next(iter(fields.values())),
             })
+        if request.url.path.startswith(ACCOUNT_PATHS_PREFIX):
+            return JSONResponse(status_code=422, content={"error": "validation_error", "message": ACCOUNT_FAILED})
         if request.url.path.rstrip("/") in LOGIN_PATHS:
             # El caso de uso valida los campos del formulario; esto solo ocurre con peticiones mal formadas.
             return JSONResponse(status_code=422, headers={"Cache-Control": "no-store"}, content={
@@ -191,6 +211,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 if request.url.path.rstrip("/") == "/api/v1/auth/register"
                 else MSG_UNEXPECTED if request.url.path.rstrip("/") in LOGIN_PATHS
                 else LOGOUT_FAILED if request.url.path.rstrip("/") == "/api/v1/auth/logout"
+                else ACCOUNT_FAILED if request.url.path.startswith(ACCOUNT_PATHS_PREFIX)
                 else "Error interno del servidor. Intente más tarde",
             },
         )

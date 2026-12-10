@@ -8,17 +8,25 @@ import procrastinate
 from procrastinate.jobs import Job
 from procrastinate.retry import BaseRetryStrategy, RetryDecision
 
+from diagnostico.domain.providers.i_account_decision import (
+    IAccountDecisionData,
+    IAccountDecisionProvider,
+)
 from diagnostico.domain.providers.i_notification_provider import INotificationProvider
 from diagnostico.domain.providers.i_registration_notification_data import (
     IRegistrationNotificationData,
 )
 from diagnostico.domain.providers.notification_failures import TransientNotificationError
+from diagnostico.domain.services.account_decision_notification_service import (
+    AccountDecisionNotificationService,
+)
 from diagnostico.domain.services.registration_notification_service import (
     RegistrationNotificationService,
 )
 
 logger = logging.getLogger(__name__)
 TASK_NAME = "diagnostico.notifications.researcher_pending_approval"
+ACCOUNT_DECISION_TASK = "diagnostico.notifications.account_decision"
 
 
 class NotificationRetry(BaseRetryStrategy):
@@ -40,7 +48,12 @@ class NotificationRetry(BaseRetryStrategy):
 
 
 def create_worker(
-    *, conninfo: str, data: IRegistrationNotificationData, provider: INotificationProvider
+    *,
+    conninfo: str,
+    data: IRegistrationNotificationData,
+    provider: INotificationProvider,
+    decision_data: IAccountDecisionData | None = None,
+    decision_provider: IAccountDecisionProvider | None = None,
 ) -> procrastinate.App:
     app = procrastinate.App(
         connector=procrastinate.PsycopgConnector(
@@ -53,5 +66,12 @@ def create_worker(
     @app.task(name=TASK_NAME, queue="notifications", retry=NotificationRetry())
     async def researcher_pending_approval(researcher_id: str, administrator_id: str) -> None:
         await service.deliver(UUID(researcher_id), UUID(administrator_id))
+
+    if decision_data is not None:
+        decisions = AccountDecisionNotificationService(decision_data, decision_provider)
+
+        @app.task(name=ACCOUNT_DECISION_TASK, queue="notifications", retry=NotificationRetry())
+        async def account_decision(decision_id: int) -> None:
+            await decisions.deliver(decision_id)
 
     return app

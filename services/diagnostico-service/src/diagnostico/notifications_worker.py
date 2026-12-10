@@ -6,8 +6,12 @@ import os
 
 import httpx
 
+from diagnostico.infrastructure.notifications.novu_account_decision import (
+    NovuAccountDecisionProvider,
+)
 from diagnostico.infrastructure.notifications.novu_provider import NovuNotificationProvider
 from diagnostico.infrastructure.notifications.postgres_data import (
+    PostgresAccountDecisionData,
     PostgresRegistrationNotificationData,
 )
 from diagnostico.infrastructure.notifications.worker import create_worker
@@ -27,10 +31,23 @@ async def main() -> None:
             workflow_id=os.environ["NOVU_RESEARCHER_PENDING_WORKFLOW_ID"],
             base_url=os.getenv("NOVU_BASE_URL", "https://api.novu.co"),
         )
+        # HU_NTP_42: correos de cuenta aprobada (C-W03) y rechazada (C-W04).
+        decision_provider = None
+        if os.getenv("NOVU_ACCOUNT_APPROVED_WORKFLOW_ID") and os.getenv("NOVU_ACCOUNT_REJECTED_WORKFLOW_ID"):
+            decision_provider = NovuAccountDecisionProvider(
+                client,
+                api_key=os.environ["NOVU_API_KEY"],
+                approved_workflow_id=os.environ["NOVU_ACCOUNT_APPROVED_WORKFLOW_ID"],
+                rejected_workflow_id=os.environ["NOVU_ACCOUNT_REJECTED_WORKFLOW_ID"],
+                login_url=os.getenv("WEB_LOGIN_URL", "http://localhost:3000/login"),
+                base_url=os.getenv("NOVU_BASE_URL", "https://api.novu.co"),
+            )
         app = create_worker(
             conninfo=conninfo,
             data=PostgresRegistrationNotificationData(conninfo),
             provider=provider,
+            decision_data=PostgresAccountDecisionData(conninfo),
+            decision_provider=decision_provider,
         )
         async with app.open_async():
             await app.run_worker_async(queues=["notifications"], concurrency=1, delete_jobs="never")
