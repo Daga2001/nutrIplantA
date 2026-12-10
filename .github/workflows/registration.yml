@@ -64,6 +64,8 @@ jobs:
         # cache: gradle guarda las librerías de Android entre corridas, para no
         # volver a bajarlas (Maven Central a veces responde 429, demasiadas solicitudes).
         with: {distribution: temurin, java-version: '21', cache: gradle}
+      - name: Usar en Gradle el espejo de Maven Central de Google
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/espejo-maven.gradle ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.50.2', channel: stable, cache: true}
       - run: flutter pub get && flutter analyze && flutter test && flutter build apk --debug
@@ -101,6 +103,8 @@ jobs:
         # cache: gradle guarda las librerías de Android entre corridas, para no
         # volver a bajarlas (Maven Central a veces responde 429, demasiadas solicitudes).
         with: {distribution: temurin, java-version: '21', cache: gradle}
+      - name: Usar en Gradle el espejo de Maven Central de Google
+        run: mkdir -p ~/.gradle/init.d && cp .github/gradle/espejo-maven.gradle ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.50.2', channel: stable, cache: true}
       - name: Instalar el servidor
