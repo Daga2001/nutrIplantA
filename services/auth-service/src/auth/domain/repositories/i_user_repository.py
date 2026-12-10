@@ -22,6 +22,9 @@ class IUserRepository(ABC):
     async def find_by_id(self, user_id: UUID) -> User | None: ...
 
     @abstractmethod
+    async def find_by_username(self, username: str) -> User | None: ...
+
+    @abstractmethod
     async def email_exists(self, email: str) -> bool: ...
 
     @abstractmethod

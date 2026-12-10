@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(min_length=32)
     jwt_algorithm: str = Field(default="HS256")
 
+    # --- Conexión privada con auth-service (ADR-12) y códigos de verificación ---
+    internal_api_token: str | None = Field(default=None, min_length=32)
+    # novu (producción) | outbox (solo desarrollo y pruebas automáticas)
+    notification_provider: str | None = Field(default=None)
+    novu_api_key: str | None = Field(default=None)
+    novu_base_url: str = Field(default="https://api.novu.co")
+    novu_verification_code_email_workflow_id: str | None = Field(default=None)
+    novu_verification_code_sms_workflow_id: str | None = Field(default=None)
+
     @property
     def database_url(self) -> str:
         return (

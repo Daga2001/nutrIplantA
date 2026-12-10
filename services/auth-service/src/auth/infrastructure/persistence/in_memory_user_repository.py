@@ -27,6 +27,12 @@ class InMemoryUserRepository(IUserRepository):
                 return user
         return None
 
+    async def find_by_username(self, username: str) -> User | None:
+        for user in self._users.values():
+            if user.username and user.username.lower() == username.lower():
+                return user
+        return None
+
     async def find_by_id(self, user_id: UUID) -> User | None:
         return self._users.get(user_id)
 

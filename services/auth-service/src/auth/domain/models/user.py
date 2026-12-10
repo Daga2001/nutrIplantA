@@ -52,6 +52,27 @@ class User:
     username: str | None = None
     policy_accepted_at: datetime | None = None
     policy_version: str | None = None
+    # Seguridad del inicio de sesión (HU_NTP_02 A2 y HU_NTP_05).
+    phone: str | None = None
+    phone_verified_at: datetime | None = None
+    two_factor_enabled: bool = False
+    # Clave de la app de códigos, siempre cifrada; el dominio no la descifra.
+    totp_secret_encrypted: str | None = None
+    totp_confirmed_at: datetime | None = None
+    # Último intervalo de 30 s aceptado, para que un código no sirva dos veces.
+    totp_last_step: int | None = None
+
+    @property
+    def has_verified_phone(self) -> bool:
+        return bool(self.phone) and self.phone_verified_at is not None
+
+    @property
+    def has_totp(self) -> bool:
+        return bool(self.totp_secret_encrypted) and self.totp_confirmed_at is not None
+
+    def requires_second_step(self) -> bool:
+        """El segundo paso es obligatorio para administradores y opcional para los demás."""
+        return self.role == UserRole.ADMIN or self.two_factor_enabled
 
     def can_login(self) -> bool:
         """Solo usuarios aprobados con rol asignado pueden autenticarse."""

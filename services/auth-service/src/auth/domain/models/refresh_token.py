@@ -26,14 +26,17 @@ class RefreshToken:
     jti: UUID = field(default_factory=uuid4)
     parent_jti: UUID | None = None
     revoked_at: datetime | None = None
+    # «Recordarme»: 30 días en lugar de 7 (decisión del DAS, 5 nov 2026).
+    remember: bool = False
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     @classmethod
-    def create(cls, user_id: UUID, expire_days: int = 7) -> "RefreshToken":
+    def create(cls, user_id: UUID, expire_days: int = 7, remember: bool = False) -> "RefreshToken":
         """Crear un nuevo refresh token con expiración estándar."""
         return cls(
             user_id=user_id,
             expires_at=datetime.now(UTC) + timedelta(days=expire_days),
+            remember=remember,
         )
 
     @property
@@ -66,4 +69,5 @@ class RefreshToken:
             user_id=self.user_id,
             expires_at=datetime.now(UTC) + timedelta(days=expire_days),
             parent_jti=self.jti,
+            remember=self.remember,
         )

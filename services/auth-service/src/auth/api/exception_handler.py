@@ -14,18 +14,78 @@ from fastapi.responses import JSONResponse
 from auth.domain.exceptions import (
     AuthDomainError,
     EmailAlreadyRegisteredError,
-    InvalidCredentialsError,
-    UserDeactivatedError,
     UsernameAlreadyRegisteredError,
-    UserNotApprovedError,
     UserNotFoundError,
+)
+from auth.domain.exceptions.login_exceptions import (
+    MSG_UNEXPECTED,
+    AccountPendingError,
+    AccountUnavailableError,
+    ChallengeExpiredError,
+    CodeDeliveryError,
+    InvalidLoginError,
+    LoginEmailFormatError,
+    LoginError,
+    LoginFieldsMissingError,
+    LoginLockedError,
+    ResendTooSoonError,
+    SecondStepMethodUnavailableError,
+    VerificationAttemptsExceededError,
+    VerificationCodeExpiredError,
+    VerificationCodeInvalidError,
 )
 
 logger = logging.getLogger("auth.exception_handler")
 
+LOGIN_PATHS = ("/api/v1/auth/login", "/api/v1/auth/login/second-step/code", "/api/v1/auth/login/second-step/verify")
+
+# Código HTTP y código de error estable que leen la web y la app.
+_LOGIN_ERRORS: dict[type[LoginError], tuple[int, str]] = {
+    LoginFieldsMissingError: (422, "fields_missing"),
+    LoginEmailFormatError: (422, "email_format"),
+    InvalidLoginError: (401, "invalid_credentials"),
+    LoginLockedError: (429, "login_locked"),
+    AccountPendingError: (403, "account_pending"),
+    AccountUnavailableError: (403, "account_unavailable"),
+    ChallengeExpiredError: (401, "challenge_expired"),
+    SecondStepMethodUnavailableError: (400, "method_unavailable"),
+    VerificationCodeInvalidError: (400, "code_invalid"),
+    VerificationCodeExpiredError: (400, "code_expired"),
+    VerificationAttemptsExceededError: (429, "code_attempts_exceeded"),
+    ResendTooSoonError: (429, "resend_too_soon"),
+    CodeDeliveryError: (503, "code_delivery_failed"),
+}
+
+
+def _login_error_response(exc: LoginError) -> JSONResponse:
+    status, code = next(
+        (value for kind, value in _LOGIN_ERRORS.items() if isinstance(exc, kind)), (500, "login_failed")
+    )
+    content: dict[str, object] = {"error": code, "message": exc.message}
+    headers = {"Cache-Control": "no-store"}
+    if isinstance(exc, InvalidLoginError):
+        content["hint"] = exc.hint
+    if isinstance(exc, LoginEmailFormatError):
+        content["fields"] = {"identifier": exc.message}
+    if isinstance(exc, LoginLockedError):
+        content["retry_at"] = exc.retry_at.isoformat()
+        from datetime import UTC, datetime
+
+        headers["Retry-After"] = str(max(1, int((exc.retry_at - datetime.now(UTC)).total_seconds())))
+    if isinstance(exc, AccountPendingError) and exc.note:
+        content["note"] = exc.note
+    if isinstance(exc, ResendTooSoonError):
+        content["retry_after"] = exc.retry_after
+        headers["Retry-After"] = str(exc.retry_after)
+    return JSONResponse(status_code=status, content=content, headers=headers)
+
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Registrar todos los handlers de excepciones."""
+
+    @app.exception_handler(LoginError)
+    async def login_error(request: Request, exc: LoginError) -> JSONResponse:
+        return _login_error_response(exc)
 
     @app.exception_handler(EmailAlreadyRegisteredError)
     async def email_already_registered(
@@ -50,41 +110,8 @@ def register_exception_handlers(app: FastAPI) -> None:
             "fields": {"username": exc.message},
         })
 
-    @app.exception_handler(InvalidCredentialsError)
-    async def invalid_credentials(
-        request: Request, exc: InvalidCredentialsError
-    ) -> JSONResponse:
-        return JSONResponse(
-            status_code=401,
-            content={
-                "error": "invalid_credentials",
-                "message": "Correo o contraseña incorrectos",
-            },
-        )
 
-    @app.exception_handler(UserNotApprovedError)
-    async def user_not_approved(
-        request: Request, exc: UserNotApprovedError
-    ) -> JSONResponse:
-        return JSONResponse(
-            status_code=403,
-            content={
-                "error": "user_not_approved",
-                "message": exc.message,
-            },
-        )
 
-    @app.exception_handler(UserDeactivatedError)
-    async def user_deactivated(
-        request: Request, exc: UserDeactivatedError
-    ) -> JSONResponse:
-        return JSONResponse(
-            status_code=403,
-            content={
-                "error": "user_deactivated",
-                "message": exc.message,
-            },
-        )
 
     @app.exception_handler(UserNotFoundError)
     async def user_not_found(
@@ -135,6 +162,11 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "error": "validation_error", "fields": fields,
                 "message": "Todos los campos obligatorios deben ser diligenciados." if missing else next(iter(fields.values())),
             })
+        if request.url.path.rstrip("/") in LOGIN_PATHS:
+            # El caso de uso valida los campos del formulario; esto solo ocurre con peticiones mal formadas.
+            return JSONResponse(status_code=422, headers={"Cache-Control": "no-store"}, content={
+                "error": "validation_error", "message": MSG_UNEXPECTED,
+            })
         first_error = exc.errors()[0] if exc.errors() else {}
         msg = first_error.get("msg", "Datos inválidos")
         return JSONResponse(
@@ -155,7 +187,9 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={
                 "error": "internal_error",
                 "message": "No fue posible completar el registro. Intente nuevamente."
-                if request.url.path.rstrip("/") == "/api/v1/auth/register" else "Error interno del servidor. Intente más tarde",
+                if request.url.path.rstrip("/") == "/api/v1/auth/register"
+                else MSG_UNEXPECTED if request.url.path.rstrip("/") in LOGIN_PATHS
+                else "Error interno del servidor. Intente más tarde",
             },
         )
 

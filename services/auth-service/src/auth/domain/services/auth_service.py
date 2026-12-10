@@ -10,10 +10,7 @@ from datetime import UTC, datetime
 
 from auth.domain.exceptions import (
     EmailAlreadyRegisteredError,
-    InvalidCredentialsError,
-    UserDeactivatedError,
     UsernameAlreadyRegisteredError,
-    UserNotApprovedError,
 )
 from auth.domain.models.user import User, UserRole, UserStatus
 from auth.domain.repositories.i_password_hasher import IPasswordHasher
@@ -114,44 +111,3 @@ class AuthService:
 
         # Persistir
         return await self._user_repo.save(user)
-
-    async def authenticate(
-        self,
-        email: str,
-        plain_password: str,
-    ) -> User:
-        """
-        Autenticar un usuario por email y contraseña.
-
-        Reglas:
-        - Si el usuario no existe, lanzar InvalidCredentialsError
-          (mismo mensaje que contraseña incorrecta para evitar
-          enumeración de cuentas).
-        - Si la contraseña no coincide, mismo error.
-        - Si el estado es PENDIENTE_APROBACION, lanzar UserNotApprovedError.
-        - Si el estado es DESACTIVADO o RECHAZADO, lanzar UserDeactivatedError.
-
-        Raises:
-            InvalidCredentialsError, UserNotApprovedError, UserDeactivatedError
-
-        Returns:
-            User autenticado y autorizado para iniciar sesión.
-        """
-        normalized_email = email.strip().lower()
-        user = await self._user_repo.find_by_email(normalized_email)
-
-        # No existe → error genérico (anti-enumeración)
-        if user is None:
-            raise InvalidCredentialsError()
-
-        # Contraseña incorrecta → mismo error genérico
-        if not self._hasher.verify(plain_password, user.password_hash):
-            raise InvalidCredentialsError()
-
-        # Verificar estado de la cuenta
-        if user.status == UserStatus.PENDIENTE_APROBACION:
-            raise UserNotApprovedError()
-        if user.status in (UserStatus.DESACTIVADO, UserStatus.RECHAZADO):
-            raise UserDeactivatedError()
-
-        return user

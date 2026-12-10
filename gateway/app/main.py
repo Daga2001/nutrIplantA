@@ -5,6 +5,7 @@ Proxy real con validación JWT, autorización por rol y rate limiting básico.
 """
 import logging
 import os
+from uuid import uuid4
 from contextlib import asynccontextmanager
 from typing import Any
 from collections.abc import AsyncIterator
@@ -41,6 +42,8 @@ PUBLIC_PATHS = {
     "/api/v1/auth/register",
     "/api/v1/auth/usernames/availability",
     "/api/v1/auth/refresh",
+    # El cierre de sesión funciona con la cookie aunque el access token ya haya vencido.
+    "/api/v1/auth/logout",
     "/api/v1/auth/health",
     "/api/v1/docs",
     "/api/v1/openapi.json",
@@ -65,6 +68,17 @@ availability_limiter = RegistrationRateLimiter(
     limit=int(os.getenv("USERNAME_AVAILABILITY_RATE_LIMIT", "30")),
     window=int(os.getenv("USERNAME_AVAILABILITY_RATE_WINDOW_SECONDS", "60")),
 )
+# HU_NTP_02 T4: límite de peticiones sobre /login (incluye el segundo paso) y /refresh.
+# Es aparte del bloqueo de 15 minutos por cuenta, que vive en auth-service y PostgreSQL.
+login_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("LOGIN_RATE_LIMIT", "20")),
+    window=int(os.getenv("LOGIN_RATE_WINDOW_SECONDS", "60")),
+)
+refresh_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("REFRESH_RATE_LIMIT", "30")),
+    window=int(os.getenv("REFRESH_RATE_WINDOW_SECONDS", "60")),
+)
+LOGIN_RATE_MESSAGE = "No fue posible iniciar sesión. Intente nuevamente."
 
 
 @asynccontextmanager
@@ -168,6 +182,19 @@ async def auth_middleware(request: Request, call_next) -> Response:  # type: ign
                 "error": "rate_limited", "message": "No fue posible completar el registro. Intente nuevamente.",
             })
 
+    if request.method == "POST":
+        normalized = path.rstrip("/")
+        limiter = None
+        if normalized == "/api/v1/auth/login" or normalized.startswith("/api/v1/auth/login/"):
+            limiter = login_limiter
+        elif normalized == "/api/v1/auth/refresh":
+            limiter = refresh_limiter
+        if limiter is not None:
+            retry_after = limiter.retry_after(request.client.host if request.client else "unknown")
+            if retry_after:
+                return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
+                                    content={"error": "rate_limited", "message": LOGIN_RATE_MESSAGE})
+
     # Rutas de health y docs siempre pasan
     if path in {"/api/v1/health", "/", "/api/v1/docs", "/api/v1/openapi.json"}:
         return await call_next(request)
@@ -256,8 +283,12 @@ async def proxy(request: Request, path: str) -> Response:
     # IMPORTANTE: eliminar X-User-* entrantes para evitar inyección
     headers = {
         k: v for k, v in request.headers.items()
-        if k.lower() not in {"host", "x-user-id", "x-user-role", "x-forwarded-for"}
+        if k.lower() not in {"host", "x-user-id", "x-user-role", "x-forwarded-for", "x-trace-id"}
     }
+
+    # trace_id para unir los logs de todos los servicios (T7).
+    incoming_trace = request.headers.get("x-trace-id", "")
+    headers["X-Trace-Id"] = incoming_trace if incoming_trace.isalnum() and len(incoming_trace) <= 64 else uuid4().hex
 
     # Añadir headers internos si el usuario está autenticado
     if hasattr(request.state, "user_id") and request.state.user_id:

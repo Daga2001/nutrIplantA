@@ -22,6 +22,11 @@ dependencies = [
     # Seguridad
     "pyjwt==2.10.1",
     "pwdlib[argon2]==0.2.1",
+    # Segundo paso: app de códigos (TOTP) y clave cifrada
+    "pyotp==2.9.0",
+    "cryptography>=44",
+    # Petición interna a diagnostico-service para enviar códigos
+    "httpx==0.28.1",
     # DI
     "dependency-injector==4.43.0",
     # Logging estructurado

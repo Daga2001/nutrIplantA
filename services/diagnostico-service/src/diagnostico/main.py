@@ -19,7 +19,8 @@ from diagnostico.api.routes.diagnostico_routes import (
     _get_plan_service,
 )
 from diagnostico.api.routes.diagnostico_routes import router as diagnostico_router
-from diagnostico.config import get_settings
+from diagnostico.api.routes.internal_notification_routes import router as internal_router
+from diagnostico.config import Settings, get_settings
 from diagnostico.domain.exceptions import (
     CultivoNoAutorizadoError,
     CultivoNotFoundError,
@@ -31,6 +32,10 @@ from diagnostico.domain.exceptions import (
 from diagnostico.domain.services.cultivo_service import CultivoService
 from diagnostico.domain.services.diagnostico_service import DiagnosticoService
 from diagnostico.domain.services.plan_abono_service import PlanAbonoService
+from diagnostico.infrastructure.notifications.code_providers import (
+    DevOutboxProvider,
+    NovuVerificationCodeProvider,
+)
 from diagnostico.infrastructure.persistence.database import (
     create_engine,
     create_session_factory,
@@ -107,6 +112,24 @@ async def get_plan_svc(
         PostgresRecordatorioRepository(session),
     )
 
+def configure_code_provider(app: FastAPI, settings: Settings) -> None:
+    """Elegir quién envía los códigos. El buzón en memoria nunca se usa en producción."""
+    app.state.internal_api_token = settings.internal_api_token
+    app.state.code_provider = None
+    app.state.dev_outbox = None
+    if settings.notification_provider == "outbox":
+        if settings.app_env not in ("development", "test"):
+            raise RuntimeError("NOTIFICATION_PROVIDER=outbox solo se permite en desarrollo o pruebas")
+        app.state.dev_outbox = app.state.code_provider = DevOutboxProvider()
+    elif settings.notification_provider == "novu":
+        app.state.code_provider = NovuVerificationCodeProvider(
+            api_key=settings.novu_api_key or "",
+            email_workflow_id=settings.novu_verification_code_email_workflow_id or "",
+            sms_workflow_id=settings.novu_verification_code_sms_workflow_id,
+            base_url=settings.novu_base_url,
+        )
+
+
 # ============================================================
 # Lifespan
 # ============================================================
@@ -118,6 +141,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = create_engine(settings.database_url)
     _session_factory = create_session_factory(engine)
     _vision_provider = MockVisionProvider()
+    configure_code_provider(app, settings)
 
     logger.info("diagnostico-service iniciando con PostgreSQL...")
 
@@ -183,6 +207,7 @@ async def internal_error(request: Request, exc: Exception) -> JSONResponse:
 # ============================================================
 app.include_router(cultivo_router)
 app.include_router(diagnostico_router)
+app.include_router(internal_router)
 
 @app.get("/api/v1/diagnostico/health", tags=["health"])
 async def health() -> dict[str, str]:

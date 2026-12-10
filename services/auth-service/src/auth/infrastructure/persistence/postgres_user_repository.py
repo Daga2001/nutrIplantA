@@ -41,6 +41,12 @@ class PostgresUserRepository(IUserRepository):
             existing.username = user.username
             existing.policy_accepted_at = user.policy_accepted_at
             existing.policy_version = user.policy_version
+            existing.phone = user.phone
+            existing.phone_verified_at = user.phone_verified_at
+            existing.two_factor_enabled = user.two_factor_enabled
+            existing.totp_secret_encrypted = user.totp_secret_encrypted
+            existing.totp_confirmed_at = user.totp_confirmed_at
+            existing.totp_last_step = user.totp_last_step
 
         try:
             await self._session.flush()
@@ -79,6 +85,13 @@ class PostgresUserRepository(IUserRepository):
         db_user = result.scalar_one_or_none()
         return self._to_domain(db_user) if db_user else None
 
+    async def find_by_username(self, username: str) -> User | None:
+        """Buscar por nombre de usuario (sin distinguir mayúsculas)."""
+        stmt = select(UserModel).where(func.lower(UserModel.username) == username.lower())
+        result = await self._session.execute(stmt)
+        db_user = result.scalar_one_or_none()
+        return self._to_domain(db_user) if db_user else None
+
     async def find_by_id(self, user_id: UUID) -> User | None:
         """Buscar por UUID."""
         db_user = await self._session.get(UserModel, user_id)
@@ -100,6 +113,12 @@ class PostgresUserRepository(IUserRepository):
             username=db_user.username,
             policy_accepted_at=db_user.policy_accepted_at,
             policy_version=db_user.policy_version,
+            phone=db_user.phone,
+            phone_verified_at=db_user.phone_verified_at,
+            two_factor_enabled=db_user.two_factor_enabled,
+            totp_secret_encrypted=db_user.totp_secret_encrypted,
+            totp_confirmed_at=db_user.totp_confirmed_at,
+            totp_last_step=db_user.totp_last_step,
             email=db_user.email,
             full_name=db_user.full_name,
             password_hash=db_user.password_hash,
@@ -117,6 +136,12 @@ class PostgresUserRepository(IUserRepository):
             username=user.username,
             policy_accepted_at=user.policy_accepted_at,
             policy_version=user.policy_version,
+            phone=user.phone,
+            phone_verified_at=user.phone_verified_at,
+            two_factor_enabled=user.two_factor_enabled,
+            totp_secret_encrypted=user.totp_secret_encrypted,
+            totp_confirmed_at=user.totp_confirmed_at,
+            totp_last_step=user.totp_last_step,
             email=user.email,
             full_name=user.full_name,
             password_hash=user.password_hash,

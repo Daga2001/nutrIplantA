@@ -3,9 +3,6 @@ import pytest
 
 from auth.domain.exceptions import (
     EmailAlreadyRegisteredError,
-    InvalidCredentialsError,
-    UserDeactivatedError,
-    UserNotApprovedError,
 )
 from auth.domain.models.user import UserRole, UserStatus
 from auth.domain.services.auth_service import AuthService
@@ -38,44 +35,3 @@ async def test_duplicate_email(in_memory_repo, fake_hasher, email):
     await researcher(service)
     with pytest.raises(EmailAlreadyRegisteredError):
         await researcher(service, email=email, username="another")
-
-
-@pytest.mark.asyncio
-async def test_unknown_credentials(in_memory_repo, fake_hasher):
-    with pytest.raises(InvalidCredentialsError):
-        await AuthService(in_memory_repo, fake_hasher).authenticate("unknown@x.com", "password")
-
-
-@pytest.mark.asyncio
-async def test_wrong_password(in_memory_repo, fake_hasher):
-    service = AuthService(in_memory_repo, fake_hasher)
-    user = await researcher(service)
-    user.approve(UserRole.INVESTIGADOR)
-    with pytest.raises(InvalidCredentialsError):
-        await service.authenticate("user@x.com", "wrong")
-
-
-@pytest.mark.asyncio
-async def test_pending_researcher_cannot_login(in_memory_repo, fake_hasher):
-    service = AuthService(in_memory_repo, fake_hasher)
-    await researcher(service)
-    with pytest.raises(UserNotApprovedError):
-        await service.authenticate("user@x.com", "MiP@ssw0rd!")
-
-
-@pytest.mark.asyncio
-async def test_deactivated_cannot_login(in_memory_repo, fake_hasher):
-    service = AuthService(in_memory_repo, fake_hasher)
-    user = await researcher(service)
-    user.approve(UserRole.INVESTIGADOR)
-    user.deactivate()
-    with pytest.raises(UserDeactivatedError):
-        await service.authenticate("user@x.com", "MiP@ssw0rd!")
-
-
-@pytest.mark.asyncio
-async def test_approved_login(in_memory_repo, fake_hasher):
-    service = AuthService(in_memory_repo, fake_hasher)
-    user = await researcher(service)
-    user.approve(UserRole.INVESTIGADOR)
-    assert (await service.authenticate("user@x.com", "MiP@ssw0rd!")).can_login()

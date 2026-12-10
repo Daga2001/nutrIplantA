@@ -12,9 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.config import Settings
 from auth.domain.services.admin_service import AdminService
 from auth.domain.services.auth_service import AuthService
+from auth.domain.services.login_service import LoginService
 from auth.domain.services.session_service import SessionService
 from auth.domain.services.token_service import TokenService
+from auth.infrastructure.notifications.http_code_sender import HttpVerificationCodeSender
 from auth.infrastructure.notifications.procrastinate_queue import ProcrastinateRegistrationQueue
+from auth.infrastructure.persistence.postgres_login_security import (
+    PostgresLoginAttemptRepository,
+    PostgresLoginChallengeRepository,
+    PostgresLoginEventRepository,
+    SessionTransaction,
+)
 from auth.infrastructure.persistence.postgres_refresh_token_repository import (
     PostgresRefreshTokenRepository,
 )
@@ -22,6 +30,7 @@ from auth.infrastructure.persistence.postgres_user_repository import (
     PostgresUserRepository,
 )
 from auth.infrastructure.persistence.registration_transaction import PostgresRegistrationTransaction
+from auth.infrastructure.security.totp_service import FernetTotpService
 
 
 async def get_settings_dep(request: Request) -> Settings:
@@ -70,19 +79,32 @@ async def get_session_service(
     session: AsyncSession = Depends(get_db_session),
 ) -> SessionService:
     """Construir el SessionService con persistencia real en PostgreSQL."""
-    password_hasher = request.app.state.container.password_hasher()
     token_service: TokenService = request.app.state.container.token_service()
-    auth_svc = AuthService(
-        user_repository=user_repository,
-        password_hasher=password_hasher,
-    )
-    rt_repo = PostgresRefreshTokenRepository(session=session)
     return SessionService(
-        auth_service=auth_svc,
         token_service=token_service,
-        refresh_token_repo=rt_repo,
+        refresh_token_repo=PostgresRefreshTokenRepository(session=session),
         user_repo=user_repository,
-        refresh_token_expire_days=7,
+    )
+
+
+async def get_login_service(
+    request: Request,
+    user_repository: PostgresUserRepository = Depends(get_user_repository),
+    session: AsyncSession = Depends(get_db_session),
+    session_service: SessionService = Depends(get_session_service),
+) -> LoginService:
+    """Construir el caso de uso de inicio de sesión (HU_NTP_02)."""
+    settings: Settings = request.app.state.container.config()
+    return LoginService(
+        users=user_repository,
+        hasher=request.app.state.container.password_hasher(),
+        attempts=PostgresLoginAttemptRepository(session),
+        events=PostgresLoginEventRepository(session),
+        challenges=PostgresLoginChallengeRepository(session),
+        sessions=session_service,
+        code_sender=HttpVerificationCodeSender(settings.diagnostico_internal_url, settings.internal_api_token),
+        totp=FernetTotpService(settings.totp_encryption_key) if settings.totp_encryption_key else None,
+        transaction=SessionTransaction(session),
     )
 
 
