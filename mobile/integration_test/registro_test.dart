@@ -17,12 +17,14 @@ const mensajeExito =
     'Su cuenta ha sido registrada correctamente. Puede iniciar sesión.';
 const contrasena = 'Uva-Isabella7';
 
-final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+late final IntegrationTestWidgetsFlutterBinding binding;
 var superficieConvertida = false;
 
 /// Nombre de usuario que no se repite entre corridas.
 String usuarioNuevo(String prefijo) =>
     '$prefijo${DateTime.now().microsecondsSinceEpoch % 100000000000}';
+
+Finder get lista => find.byType(Scrollable).first;
 
 /// Espera a que aparezca algo en pantalla, sin pasar de [limite].
 Future<void> esperar(
@@ -52,6 +54,22 @@ Future<void> esperarQueSeVaya(
   throw TestFailure('Siguió en pantalla: $buscado');
 }
 
+/// Busca un mensaje subiendo por la pantalla. La lista solo construye lo que
+/// está cerca de la vista, así que un error de un campo de arriba no existe
+/// hasta que la pantalla sube hasta él.
+Future<void> buscarHaciaArriba(WidgetTester tester, Finder buscado) async {
+  for (var intento = 0; intento < 25; intento++) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (buscado.evaluate().isNotEmpty) {
+      await tester.ensureVisible(buscado.first);
+      await tester.pump(const Duration(milliseconds: 300));
+      return;
+    }
+    await tester.drag(lista, const Offset(0, 300));
+  }
+  throw TestFailure('No apareció en pantalla: $buscado');
+}
+
 /// Guarda una captura de pantalla como evidencia (solo en Android).
 /// Si la captura falla, la prueba sigue: lo que se comprueba son los textos.
 Future<void> captura(WidgetTester tester, String nombre) async {
@@ -73,12 +91,14 @@ Future<void> abrirApp(WidgetTester tester) async {
   await esperar(tester, find.text('Crear cuenta'));
 }
 
-Future<void> mostrar(WidgetTester tester, Finder buscado) =>
-    tester.scrollUntilVisible(
-      buscado,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
+/// Baja por la pantalla hasta que [buscado] quede completo a la vista.
+Future<void> mostrar(WidgetTester tester, Finder buscado) async {
+  await tester.scrollUntilVisible(buscado, 300, scrollable: lista);
+  // La lista construye un poco más de lo que se ve: hay que terminar de
+  // traerlo a la vista para que el toque caiga encima.
+  await tester.ensureVisible(buscado);
+  await tester.pump(const Duration(milliseconds: 300));
+}
 
 /// Escribe [valor] en el campo cuyo título es [etiqueta].
 Future<void> escribir(
@@ -118,6 +138,9 @@ Future<void> llenarFormulario(
 }
 
 void main() {
+  // Debe ir primero: conecta la prueba con el celular y con `flutter drive`.
+  binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
   group('Registro en la app móvil (HU_NTP_01)', () {
     testWidgets(
       '1. La pantalla Crear cuenta abre y la política se puede leer',
@@ -137,7 +160,12 @@ void main() {
         await captura(tester, '02_politica');
 
         await tester.tap(find.text('Atrás'));
-        await esperar(tester, find.text('Crear cuenta'));
+        // Vuelve al formulario, en el mismo punto donde estaba.
+        await esperar(tester, find.text('Leer la política'));
+        await esperarQueSeVaya(
+          tester,
+          find.text('Política de tratamiento de datos personales'),
+        );
       },
     );
 
@@ -148,13 +176,13 @@ void main() {
       await tocar(tester, find.text('Registrarme'));
       await esperar(
         tester,
-        find.text('Todos los campos obligatorios deben ser diligenciados.'),
-      );
-      expect(
         find.text(
           'Debe aceptar la política de tratamiento de datos personales para registrarse.',
         ),
-        findsOneWidget,
+      );
+      await buscarHaciaArriba(
+        tester,
+        find.text('Todos los campos obligatorios deben ser diligenciados.'),
       );
       expect(find.text(mensajeExito), findsNothing);
       await captura(tester, '03_errores_campos_vacios');
@@ -170,7 +198,10 @@ void main() {
       await escribir(tester, 'Confirmar contraseña', 'Uva-Isabella8');
       await tocar(tester, find.byType(Checkbox));
       await tocar(tester, find.text('Registrarme'));
-      await esperar(tester, find.text('Las contraseñas no coinciden.'));
+      await buscarHaciaArriba(
+        tester,
+        find.text('Las contraseñas no coinciden.'),
+      );
       expect(find.text(mensajeExito), findsNothing);
       await captura(tester, '04_error_contrasenas');
     });
@@ -234,7 +265,10 @@ void main() {
         rol: 'Agricultor',
       );
       await tocar(tester, find.text('Registrarme'));
-      await esperar(tester, find.textContaining('ya lo tiene otra persona'));
+      await buscarHaciaArriba(
+        tester,
+        find.textContaining('ya lo tiene otra persona'),
+      );
       expect(find.text(mensajeExito), findsNothing);
       await captura(tester, '08_usuario_repetido');
     });

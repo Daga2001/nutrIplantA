@@ -24,14 +24,15 @@ echo "Celular o emulador: ${DISPOSITIVO}"
 (
   tramo=0
   while true; do
-    adb -s "$DISPOSITIVO" shell screenrecord --time-limit 180 "/sdcard/robot_${tramo}.mp4" || true
+    adb -s "$DISPOSITIVO" shell screenrecord --time-limit 180 "/data/local/tmp/robot_${tramo}.mp4" || sleep 2
     tramo=$((tramo + 1))
   done
 ) &
 GRABADOR=$!
 
 set +e
-flutter drive \
+# Límite de 20 minutos para que una prueba trabada no deje el flujo colgado.
+timeout 1200 flutter drive \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/registro_test.dart \
   --use-application-binary=build/app/outputs/flutter-apk/app-debug.apk \
@@ -43,7 +44,7 @@ set -e
 kill "$GRABADOR" 2>/dev/null || true
 adb -s "$DISPOSITIVO" shell pkill -INT screenrecord || true
 sleep 3
-for video in $(adb -s "$DISPOSITIVO" shell 'ls /sdcard/robot_*.mp4' 2>/dev/null | tr -d '\r'); do
+for video in $(adb -s "$DISPOSITIVO" shell 'ls /data/local/tmp/robot_*.mp4' 2>/dev/null | tr -d '\r'); do
   adb -s "$DISPOSITIVO" pull "$video" build/video/ || true
 done
 
