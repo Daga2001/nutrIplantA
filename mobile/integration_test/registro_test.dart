@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
 
-import 'sesion_test.dart' show escribirTexto;
+import 'sesion_test.dart' show escribirTexto, esperarQueSeQuede;
 
 const mensajeExito =
     'Su cuenta ha sido registrada correctamente. Puede iniciar sesión.';
@@ -120,6 +120,8 @@ Future<void> mostrar(WidgetTester tester, Finder buscado) async {
   // traerlo a la vista para que el toque caiga encima.
   await tester.ensureVisible(buscado);
   await tester.pump(const Duration(milliseconds: 300));
+  // Que la lista haya dejado de deslizarse, o el toque solo la frena.
+  await esperarQueSeQuede(tester, lista);
 }
 
 /// Escribe [valor] en el campo cuyo título es [etiqueta].

@@ -91,6 +91,7 @@ Future<void> tocarEn(WidgetTester tester, Finder lista, Finder buscado) async {
     } on StateError {
       // La lista se reconstruyó mientras bajaba: se intenta de nuevo.
     }
+    await esperarQueSeQuede(tester, lista);
     if (buscado.evaluate().isNotEmpty) {
       await tester.tap(buscado);
       await tester.pump();
@@ -100,6 +101,20 @@ Future<void> tocarEn(WidgetTester tester, Finder lista, Finder buscado) async {
       throw TestFailure('No se pudo tocar, no está en pantalla: $buscado');
     }
     await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
+/// Espera a que la lista deje de moverse. Si el robot toca mientras la lista
+/// todavía se desliza, Flutter solo frena la lista y el botón no recibe el toque.
+Future<void> esperarQueSeQuede(WidgetTester tester, Finder lista) async {
+  final fin = DateTime.now().add(const Duration(seconds: 3));
+  double? antes;
+  while (DateTime.now().isBefore(fin)) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (lista.evaluate().isEmpty) return;
+    final posicion = tester.state<ScrollableState>(lista).position;
+    if (!posicion.isScrollingNotifier.value && posicion.pixels == antes) return;
+    antes = posicion.pixels;
   }
 }
 
