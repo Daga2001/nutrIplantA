@@ -10,6 +10,8 @@ import 'features/fincas/data/fincas_repository.dart';
 import 'features/fincas/data/fincas_store.dart';
 import 'features/fincas/view/mis_fincas_view.dart';
 import 'features/home/home_shell.dart';
+import 'features/profile/mi_perfil_page.dart';
+import 'features/profile/security_repository.dart';
 import 'features/session/data/session_repository.dart';
 import 'features/session/data/session_storage.dart';
 import 'features/session/session_controller.dart';
@@ -68,6 +70,7 @@ class _NutriplantaAppState extends State<NutriplantaApp> {
     clearLocalData: widget.fincasCache.clear,
   );
   late final fincas = HttpFincasRepository(widget.client, apiBaseUrl, session);
+  late final seguridad = HttpSecurityRepository(widget.client, apiBaseUrl, session);
   final navigator = GlobalKey<NavigatorState>();
 
   @override
@@ -100,6 +103,12 @@ class _NutriplantaAppState extends State<NutriplantaApp> {
     if (session.user != null) {
       return HomeShell(
         session: session,
+        // M-20 y M-20s Mi perfil (parte de seguridad, HU_NTP_05).
+        onOpenProfile: (context) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => MiPerfilPage(repository: seguridad, user: session.user!),
+          ),
+        ),
         extraTabs: [
           // M-08 Mis fincas: pestaña «Fincas» del supervisor (NavM).
           HomeTab(

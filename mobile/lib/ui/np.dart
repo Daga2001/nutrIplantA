@@ -52,6 +52,11 @@ abstract final class NpIcons {
   static const expandMore = IconData(0xe5cf, fontFamily: _f);
   static const cloudOff = IconData(0xe2c1, fontFamily: _f);
   static const inbox = IconData(0xe156, fontFamily: _f);
+  static const sms = IconData(0xe625, fontFamily: _f);
+  static const mail = IconData(0xe158, fontFamily: _f);
+  static const phonelinkLock = IconData(0xe0dc, fontFamily: _f);
+  static const lock = IconData(0xe897, fontFamily: _f);
+  static const contentCopy = IconData(0xe14d, fontFamily: _f);
 }
 
 const npTitle = TextStyle(

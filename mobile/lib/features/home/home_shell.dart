@@ -7,9 +7,12 @@ import '../session/session_controller.dart';
 /// Inicio del agricultor (M-00a) y del supervisor (M-00b), con el menú
 /// inferior (NavM). Solo aparecen las secciones que ya existen en la app.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.session, this.extraTabs = const []});
+  const HomeShell({super.key, required this.session, this.extraTabs = const [], this.onOpenProfile});
 
   final SessionController session;
+
+  /// Abre Mi perfil (M-20 y M-20s) desde el menú.
+  final void Function(BuildContext context)? onOpenProfile;
 
   /// Secciones que agregan otras historias (por ejemplo, Fincas del supervisor).
   final List<HomeTab> extraTabs;
@@ -54,7 +57,7 @@ class _HomeShellState extends State<HomeShell> {
       HomeTab(
         label: 'Menú',
         icon: NpIcons.menu,
-        builder: (_) => MenuContent(session: widget.session),
+        builder: (_) => MenuContent(session: widget.session, onOpenProfile: widget.onOpenProfile),
       ),
     ];
     if (index >= tabs.length) index = 0;
@@ -115,9 +118,10 @@ String initials(String fullName) => fullName
 
 /// M-21 Menú del agricultor y M-21s Menú del supervisor (HU_NTP_04 A1).
 class MenuContent extends StatefulWidget {
-  const MenuContent({super.key, required this.session});
+  const MenuContent({super.key, required this.session, this.onOpenProfile});
 
   final SessionController session;
+  final void Function(BuildContext context)? onOpenProfile;
 
   @override
   State<MenuContent> createState() => _MenuContentState();
@@ -175,7 +179,10 @@ class _MenuContentState extends State<MenuContent> {
           child: Column(
             children: [
               ListTile(
+                key: const Key('menu-mi-perfil'),
                 minVerticalPadding: 14,
+                onTap: widget.onOpenProfile == null ? null : () => widget.onOpenProfile!(context),
+                trailing: widget.onOpenProfile == null ? null : Icon(NpIcons.chevronRight, color: Np.uva),
                 leading: CircleAvatar(
                   radius: 24,
                   backgroundColor: Np.enves,
