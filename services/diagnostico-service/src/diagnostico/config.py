@@ -33,6 +33,18 @@ class Settings(BaseSettings):
     novu_verification_code_email_workflow_id: str | None = Field(default=None)
     novu_verification_code_sms_workflow_id: str | None = Field(default=None)
 
+    # --- Banco de imágenes (HU_NTP_32): Garage por API S3 (ADR-07) ---
+    # garage (producción) | local (carpeta, solo desarrollo y pruebas sin Garage)
+    storage_backend: str = Field(default="garage")
+    garage_endpoint: str = Field(default="http://garage:3900")
+    garage_region: str = Field(default="garage")
+    garage_access_key_id: str | None = Field(default=None)
+    garage_secret_access_key: str | None = Field(default=None)
+    garage_dataset_bucket: str = Field(default="dataset")
+    local_storage_dir: str = Field(default="/tmp/nutriplanta-dataset")
+    # Los enlaces a las fotos vencen (T1); el navegador los pide de nuevo al recargar.
+    dataset_link_ttl_seconds: int = Field(default=600, ge=30, le=3600)
+
     @property
     def database_url(self) -> str:
         return (

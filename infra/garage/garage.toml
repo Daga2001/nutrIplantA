@@ -1,0 +1,20 @@
+# Garage: repositorio de objetos del banco de imágenes (ADR-07, HU_NTP_32).
+# Un solo nodo, sin réplica. No publica puertos: solo el diagnostico-service
+# llega a él por la red interna de Docker (DAS 4.6).
+# Los secretos llegan por variables de entorno (GARAGE_RPC_SECRET,
+# GARAGE_ADMIN_TOKEN, GARAGE_DEFAULT_*); no van en este archivo.
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+db_engine = "sqlite"
+replication_factor = 1
+
+rpc_bind_addr = "[::]:3901"
+rpc_public_addr = "127.0.0.1:3901"
+
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+root_domain = ".s3.garage.localhost"
+
+[admin]
+api_bind_addr = "[::]:3903"

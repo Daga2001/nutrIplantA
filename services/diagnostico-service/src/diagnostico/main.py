@@ -13,7 +13,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from diagnostico.api.finca_errors import falla_de, finca_error, validation_error
+from diagnostico.api.enlaces import FirmaEnlaces
+from diagnostico.api.finca_errors import dataset_error, falla_de, finca_error, validation_error
+from diagnostico.api.routes.dataset_routes import get_dataset_service, get_firma
+from diagnostico.api.routes.dataset_routes import router as dataset_router
 from diagnostico.api.routes.diagnostico_routes import (
     _get_diagnostico_service,
     _get_plan_service,
@@ -31,10 +34,14 @@ from diagnostico.domain.exceptions import (
     PlantaEnfermaError,
     RecordatorioNotFoundError,
 )
+from diagnostico.domain.exceptions.dataset import DatasetError
 from diagnostico.domain.exceptions.fincas import FincaError
+from diagnostico.domain.repositories.i_dataset import IObjectStorage
+from diagnostico.domain.services.dataset_service import DatasetService
 from diagnostico.domain.services.diagnostico_service import DiagnosticoService
 from diagnostico.domain.services.finca_service import FincaService
 from diagnostico.domain.services.plan_abono_service import PlanAbonoService
+from diagnostico.infrastructure.images.pillow_processor import PillowImageProcessor
 from diagnostico.infrastructure.notifications.code_providers import (
     DevOutboxProvider,
     NovuVerificationCodeProvider,
@@ -42,6 +49,9 @@ from diagnostico.infrastructure.notifications.code_providers import (
 from diagnostico.infrastructure.persistence.database import (
     create_engine,
     create_session_factory,
+)
+from diagnostico.infrastructure.persistence.postgres_dataset_repository import (
+    PostgresDatasetRepository,
 )
 from diagnostico.infrastructure.persistence.postgres_diagnostico_repository import (
     PostgresDiagnosticoRepository,
@@ -51,6 +61,7 @@ from diagnostico.infrastructure.persistence.postgres_plan_abono_repository impor
     PostgresPlanAbonoRepository,
     PostgresRecordatorioRepository,
 )
+from diagnostico.infrastructure.storage.object_storage import LocalObjectStorage, S3ObjectStorage
 from diagnostico.infrastructure.vision.mock_vision_provider import MockVisionProvider
 
 logging.basicConfig(
@@ -62,6 +73,9 @@ logger = logging.getLogger("diagnostico")
 # Estado global inicializado en lifespan
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 _vision_provider: MockVisionProvider | None = None
+_storage: IObjectStorage | None = None
+_firma: FirmaEnlaces | None = None
+_images = PillowImageProcessor()
 
 def _get_session_factory() -> async_sessionmaker[AsyncSession]:
     if _session_factory is None:
@@ -94,6 +108,35 @@ DB_SESSION = Depends(get_db_session)
 
 async def get_finca_svc(session: AsyncSession = DB_SESSION) -> FincaService:
     return FincaService(PostgresFincaRepository(session))
+
+
+async def get_dataset_svc(session: AsyncSession = DB_SESSION) -> DatasetService:
+    if _storage is None:
+        raise RuntimeError("Repositorio de objetos no inicializado")
+    return DatasetService(PostgresDatasetRepository(session), _storage, _images)
+
+
+def get_firma_enlaces() -> FirmaEnlaces:
+    if _firma is None:
+        raise RuntimeError("Firma de enlaces no inicializada")
+    return _firma
+
+
+def build_storage(settings: Settings) -> IObjectStorage:
+    """Garage en producción (ADR-07); una carpeta local solo en desarrollo o pruebas."""
+    if settings.storage_backend == "local":
+        if settings.app_env not in ("development", "test"):
+            raise RuntimeError("STORAGE_BACKEND=local solo se permite en desarrollo o pruebas")
+        return LocalObjectStorage(settings.local_storage_dir)
+    if not settings.garage_access_key_id or not settings.garage_secret_access_key:
+        raise RuntimeError("Faltan GARAGE_ACCESS_KEY_ID y GARAGE_SECRET_ACCESS_KEY")
+    return S3ObjectStorage(
+        settings.garage_endpoint,
+        settings.garage_region,
+        settings.garage_access_key_id,
+        settings.garage_secret_access_key,
+        settings.garage_dataset_bucket,
+    )
 
 
 async def get_diagnostico_svc(
@@ -137,18 +180,22 @@ def configure_code_provider(app: FastAPI, settings: Settings) -> None:
 # ============================================================
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    global _session_factory, _vision_provider
+    global _session_factory, _vision_provider, _storage, _firma
 
     settings = get_settings()
     engine = create_engine(settings.database_url)
     _session_factory = create_session_factory(engine)
     _vision_provider = MockVisionProvider()
     configure_code_provider(app, settings)
+    _storage = build_storage(settings)
+    _firma = FirmaEnlaces(settings.jwt_secret_key, settings.dataset_link_ttl_seconds)
 
     logger.info("diagnostico-service iniciando con PostgreSQL...")
 
     app.dependency_overrides[_get_diagnostico_service] = get_diagnostico_svc
     app.dependency_overrides[get_finca_service] = get_finca_svc
+    app.dependency_overrides[get_dataset_service] = get_dataset_svc
+    app.dependency_overrides[get_firma] = get_firma_enlaces
     app.dependency_overrides[_get_plan_service] = get_plan_svc
 
     yield
@@ -197,6 +244,7 @@ async def domain_error(request: Request, exc: DiagnosticoDomainError) -> JSONRes
     return JSONResponse(status_code=400, content={"error": "domain_error", "message": exc.message})
 
 app.add_exception_handler(FincaError, finca_error)  # type: ignore[arg-type]
+app.add_exception_handler(DatasetError, dataset_error)  # type: ignore[arg-type]
 
 
 @app.exception_handler(RequestValidationError)
@@ -222,6 +270,7 @@ async def internal_error(request: Request, exc: Exception) -> JSONResponse:
 app.include_router(diagnostico_router)
 app.include_router(internal_router)
 app.include_router(finca_router)
+app.include_router(dataset_router)
 
 @app.get("/api/v1/diagnostico/health", tags=["health"])
 async def health() -> dict[str, str]:

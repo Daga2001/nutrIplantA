@@ -16,6 +16,7 @@ from uuid import UUID
 
 from diagnostico.domain.exceptions.fincas import (
     CULTIVO_CON_DIAGNOSTICOS,
+    CULTIVO_CON_MUESTRAS,
     CULTIVO_DUPLICADO,
     CULTIVO_NO_EXISTE,
     EDAD_INVALIDA,
@@ -166,6 +167,8 @@ class FincaService:
         await self._finca_administrable(user_id, rol, cultivo.finca_id, bloquear=True)
         if await self._repo.tiene_diagnosticos(cultivo_id):
             raise ConflictoError(CULTIVO_CON_DIAGNOSTICOS)
+        if await self._repo.tiene_muestras(cultivo_id):
+            raise ConflictoError(CULTIVO_CON_MUESTRAS)
         await self._repo.eliminar_cultivo(cultivo_id)
 
     # ----------------------------------------------------------------- ayudas

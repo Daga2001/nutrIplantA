@@ -22,12 +22,18 @@ def token(role: str, user=None) -> dict[str, str]:
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     monkeypatch.setenv("JWT_SECRET_KEY", SECRET)
+    monkeypatch.setenv("STORAGE_BACKEND", "local")
+    monkeypatch.setenv("LOCAL_STORAGE_DIR", str(tmp_path))
+    monkeypatch.setenv("APP_ENV", "test")
+    from diagnostico.config import get_settings
     from diagnostico.main import app
 
+    get_settings.cache_clear()
     with TestClient(app) as test_client:
         yield test_client
+    get_settings.cache_clear()
 
 
 @pytest.fixture

@@ -15,6 +15,8 @@ CULTIVO_CON_DIAGNOSTICOS = "El cultivo posee diagnósticos asociados y no puede 
 SURCO_FINAL_MENOR = "El surco final debe ser igual o mayor que el surco inicial."
 SURCOS_CRUZADOS = "Esos surcos ya los tiene otro cultivo del mismo lote."
 # No lo definen ni el backlog ni el prototipo (anotado en el informe).
+# No lo define el backlog (anotado en el informe): un cultivo con fotos del banco de imágenes.
+CULTIVO_CON_MUESTRAS = "El cultivo tiene fotos en el banco de imágenes y no puede eliminarse."
 SURCOS_INCOMPLETOS = "Escriba el surco inicial y el surco final, o deje los dos vacíos."
 NOMBRE_LARGO = "El nombre de la finca debe tener entre 3 y 100 caracteres."
 

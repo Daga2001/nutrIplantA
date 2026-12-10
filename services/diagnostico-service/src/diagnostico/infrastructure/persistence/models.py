@@ -7,7 +7,7 @@ No deben ser importados por el dominio — solo por infrastructure.
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -139,3 +139,46 @@ class RecordatorioModel(DiagnosticoBase):
     notas: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class NivelIncidenciaModel(DiagnosticoBase):
+    """Niveles de incidencia con su imagen de referencia (HU_NTP_32 A3)."""
+
+    __tablename__ = "niveles_incidencia"
+    __table_args__ = {"schema": "diagnostico"}
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(40), nullable=False)
+    imagen: Mapped[str] = mapped_column(String(200), nullable=False)
+    orden: Mapped[int] = mapped_column(Integer, nullable=False)
+    activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class MuestraModel(DiagnosticoBase):
+    """Muestra del banco de imágenes: haz y envés de una misma hoja (HU_NTP_32)."""
+
+    __tablename__ = "muestras"
+    __table_args__ = {"schema": "diagnostico"}
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    numero: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("nextval('diagnostico.muestras_numero_seq')"))
+    finca_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("diagnostico.fincas.id"), nullable=False)
+    cultivo_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("diagnostico.cultivos.id"), nullable=False)
+    surco: Mapped[str] = mapped_column(String(10), nullable=False)
+    planta: Mapped[int] = mapped_column(Integer, nullable=False)
+    nivel_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("diagnostico.niveles_incidencia.id"), nullable=True)
+    observaciones: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    haz_clave: Mapped[str] = mapped_column(String(200), nullable=False)
+    haz_miniatura: Mapped[str] = mapped_column(String(200), nullable=False)
+    haz_tipo: Mapped[str] = mapped_column(String(20), nullable=False)
+    haz_ancho: Mapped[int] = mapped_column(Integer, nullable=False)
+    haz_alto: Mapped[int] = mapped_column(Integer, nullable=False)
+    haz_tamano: Mapped[int] = mapped_column(Integer, nullable=False)
+    enves_clave: Mapped[str] = mapped_column(String(200), nullable=False)
+    enves_miniatura: Mapped[str] = mapped_column(String(200), nullable=False)
+    enves_tipo: Mapped[str] = mapped_column(String(20), nullable=False)
+    enves_ancho: Mapped[int] = mapped_column(Integer, nullable=False)
+    enves_alto: Mapped[int] = mapped_column(Integer, nullable=False)
+    enves_tamano: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_by: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

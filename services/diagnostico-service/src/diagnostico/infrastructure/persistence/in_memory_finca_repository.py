@@ -29,6 +29,7 @@ class InMemoryFincaRepository(IFincaRepository):
         self.miembros: dict[tuple[UUID, UUID], RolFinca] = {}
         self.cultivos: dict[UUID, Cultivo] = {}
         self.diagnosticos: set[UUID] = set()
+        self.muestras: set[UUID] = set()
 
     async def nombre_en_uso(self, nombre: str, excepto: UUID | None = None) -> bool:
         return any(misma_clave(f.nombre) == misma_clave(nombre) and f.id != excepto for f in self.fincas.values())
@@ -91,6 +92,9 @@ class InMemoryFincaRepository(IFincaRepository):
 
     async def tiene_diagnosticos(self, cultivo_id: UUID) -> bool:
         return cultivo_id in self.diagnosticos
+
+    async def tiene_muestras(self, cultivo_id: UUID) -> bool:
+        return cultivo_id in self.muestras
 
     async def eliminar_cultivo(self, cultivo_id: UUID) -> None:
         self.cultivos.pop(cultivo_id, None)

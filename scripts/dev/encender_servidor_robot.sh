@@ -17,6 +17,9 @@ fi
 
 (cd "$RAIZ/services/auth-service" && DIAGNOSTICO_INTERNAL_URL=http://127.0.0.1:8002 \
   nohup uvicorn auth.main:app --host 127.0.0.1 --port 8001 > "$LOGS/auth-service.log" 2>&1 &)
+# Banco de imágenes: Garage si scripts/dev/encender_garage.sh dejó su llave; si no, una carpeta.
+if [ -n "${GARAGE_ACCESS_KEY_ID:-}" ]; then export STORAGE_BACKEND="${STORAGE_BACKEND:-garage}"; fi
+export STORAGE_BACKEND="${STORAGE_BACKEND:-local}" LOCAL_STORAGE_DIR="${LOCAL_STORAGE_DIR:-$LOGS/dataset}"
 (cd "$RAIZ/services/diagnostico-service" && APP_ENV=test NOTIFICATION_PROVIDER=outbox \
   nohup uvicorn diagnostico.main:app --host 127.0.0.1 --port 8002 > "$LOGS/diagnostico-service.log" 2>&1 &)
 (cd "$RAIZ/gateway" && AUTH_SERVICE_URL=http://127.0.0.1:8001 DIAGNOSTICO_SERVICE_URL=http://127.0.0.1:8002 \

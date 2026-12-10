@@ -2,6 +2,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { Icon } from '../auth/LoginPage'
+import '../dataset/dataset.css'
 
 export function greeting(date: Date) {
   const hour = date.getHours()
@@ -36,6 +37,35 @@ export default function HomePage() {
         </h1>
         <p className="lead">{lead}</p>
       </div>
+      {user.role === 'INVESTIGADOR' && (
+        <>
+          <Link className="btn wbtn" to="/dataset/cargar" style={{ alignSelf: 'flex-start' }}>
+            <Icon>add_photo_alternate</Icon>
+            Cargar imágenes
+          </Link>
+          <div className="wgrid">
+            <div className="list">
+              <Link className="it" to="/dataset">
+                <span className="lead-ic">
+                  <Icon>photo_library</Icon>
+                </span>
+                <span className="grow">
+                  <span className="t">Dataset de entrenamiento</span>
+                  <span className="s">Las fotos de hojas con las que se entrena el modelo</span>
+                </span>
+                <Icon>chevron_right</Icon>
+              </Link>
+            </div>
+          </div>
+          <div className="note gry" style={{ maxWidth: 760 }}>
+            <Icon>event</Icon>
+            <span>
+              Cargue las fotos el mismo día de la salida de campo: la muestra guarda la fecha de carga, no la de la
+              toma.
+            </span>
+          </div>
+        </>
+      )}
       {user.role === 'ADMIN' && (
         <div className="wgrid">
           <div className="list">

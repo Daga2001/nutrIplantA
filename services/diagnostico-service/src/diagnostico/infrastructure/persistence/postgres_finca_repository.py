@@ -24,6 +24,7 @@ from diagnostico.infrastructure.persistence.models import (
     DiagnosticoModel,
     FincaMiembroModel,
     FincaModel,
+    MuestraModel,
 )
 
 UNIQUE_NOMBRE = "ux_fincas_nombre"
@@ -185,6 +186,10 @@ class PostgresFincaRepository(IFincaRepository):
 
     async def tiene_diagnosticos(self, cultivo_id: UUID) -> bool:
         query = select(exists().where(DiagnosticoModel.cultivo_id == cultivo_id))
+        return bool((await self._session.execute(query)).scalar())
+
+    async def tiene_muestras(self, cultivo_id: UUID) -> bool:
+        query = select(exists().where(MuestraModel.cultivo_id == cultivo_id))
         return bool((await self._session.execute(query)).scalar())
 
     async def eliminar_cultivo(self, cultivo_id: UUID) -> None:

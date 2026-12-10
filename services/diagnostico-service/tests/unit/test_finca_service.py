@@ -258,3 +258,12 @@ class TestCultivos:
         listas = await service.catalogo()
         assert [i.nombre for i in listas[TipoCatalogo.CULTIVO]] == ["Uva Isabella"]
         assert len(listas[TipoCatalogo.SUELO]) == 2
+
+
+async def test_no_elimina_un_cultivo_con_fotos_en_el_banco_de_imagenes(service, repo):
+    f = await finca(service)
+    vista = await service.registrar_cultivo(SUP, "SUPERVISOR", cultivo(f.id))
+    repo.muestras.add(vista.cultivo.id)
+    with pytest.raises(ConflictoError) as exc:
+        await service.eliminar_cultivo(SUP, "SUPERVISOR", vista.cultivo.id)
+    assert exc.value.message == "El cultivo tiene fotos en el banco de imágenes y no puede eliminarse."

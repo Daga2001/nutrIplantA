@@ -70,3 +70,7 @@ class IFincaRepository(ABC):
     @abstractmethod
     async def catalogo(self) -> list[CatalogoItem]:
         """Solo los valores activos, en su orden."""
+
+    @abstractmethod
+    async def tiene_muestras(self, cultivo_id: UUID) -> bool:
+        """El cultivo tiene fotos en el banco de imágenes (HU_NTP_32)."""

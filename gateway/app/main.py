@@ -11,10 +11,11 @@ from typing import Any
 from collections.abc import AsyncIterator
 
 import httpx
+from starlette.background import BackgroundTask
 import jwt
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from app.registration_rate_limit import RegistrationRateLimiter
 from app.availability_privacy import configure_availability_log_privacy
 
@@ -47,6 +48,8 @@ PUBLIC_PATHS = {
     "/api/v1/auth/health",
     "/api/v1/docs",
     "/api/v1/openapi.json",
+    # Fotos del banco de imágenes: las protege el enlace firmado que vence (HU_NTP_32 T1).
+    "/api/v1/dataset/archivos",
 }
 
 # Rutas que requieren rol específico
@@ -56,8 +59,15 @@ ROLE_REQUIRED: dict[str, str] = {
     # HU_NTP_07 a HU_NTP_14: fincas y cultivos son del supervisor (se revisa también en el servicio).
     "/api/v1/fincas": "SUPERVISOR",
     "/api/v1/cultivos": "SUPERVISOR",
+    # HU_NTP_32: banco de imágenes de entrenamiento.
+    "/api/v1/dataset": "INVESTIGADOR",
 }
-DIAGNOSTICO_PREFIXES = ("/api/v1/diagnostico", "/api/v1/cultivos", "/api/v1/fincas", "/api/v1/catalogos")
+DIAGNOSTICO_PREFIXES = (
+    "/api/v1/diagnostico", "/api/v1/cultivos", "/api/v1/fincas", "/api/v1/catalogos", "/api/v1/dataset",
+)
+# Dos fotos de hasta 50 MB cada una más los campos del formulario (HU_NTP_32 2.6 y 2.7).
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(101 * 1024 * 1024)))
+UPLOAD_TOO_LARGE = "El archivo supera el tamaño permitido."
 
 
 def _forbidden_message(path: str, method: str) -> str:
@@ -284,6 +294,20 @@ async def root() -> dict[str, str]:
 )
 async def proxy(request: Request, path: str) -> Response:
     """Reenvía la petición al servicio correspondiente."""
+    # Las fotos del banco de imágenes pasan en streaming, sin guardarlas completas
+    # en la memoria del gateway (HU_NTP_32 T1); el resto se lee completo.
+    streaming_upload = request.headers.get("content-type", "").startswith("multipart/form-data")
+    if streaming_upload:
+        declared = request.headers.get("content-length", "")
+        if not declared.isdigit():
+            return JSONResponse(
+                status_code=411,
+                content={"error": "length_required", "message": "No fue posible cargar las imágenes. Intente nuevamente."},
+            )
+        if int(declared) > MAX_UPLOAD_BYTES:
+            return JSONResponse(
+                status_code=413, content={"error": "payload_too_large", "message": UPLOAD_TOO_LARGE}
+            )
     if http_client is None:
         return JSONResponse(
             status_code=503,
@@ -310,17 +334,20 @@ async def proxy(request: Request, path: str) -> Response:
         headers["X-User-Id"] = request.state.user_id
         headers["X-User-Role"] = request.state.user_role
 
-    # Leer el body
-    body = await request.body()
+    body = request.stream() if streaming_upload else await request.body()
+    streaming_download = full_path.startswith("/api/v1/dataset/archivos/")
 
     try:
-        response = await http_client.request(
+        extra: dict[str, Any] = {"timeout": httpx.Timeout(30.0, read=300.0, write=300.0)} if streaming_upload else {}
+        upstream = http_client.build_request(
             method=request.method,
             url=target_url,
             headers=headers,
             content=body,
             params=dict(request.query_params),
+            **extra,
         )
+        response = await http_client.send(upstream, stream=streaming_download)
     except httpx.ConnectError:
         logger.error("No se puede conectar a %s", target_url)
         return JSONResponse(
@@ -340,6 +367,15 @@ async def proxy(request: Request, path: str) -> Response:
         k: v for k, v in response.headers.items()
         if k.lower() not in {"transfer-encoding", "connection", "set-cookie", "content-length"}
     }
+
+    if streaming_download:
+        return StreamingResponse(
+            response.aiter_bytes(),
+            status_code=response.status_code,
+            headers=response_headers,
+            media_type=response.headers.get("content-type"),
+            background=BackgroundTask(response.aclose),
+        )
 
     proxied = Response(
         content=response.content,

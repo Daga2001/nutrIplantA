@@ -46,7 +46,7 @@ export function Icon({ children, filled = false }: { children: string; filled?: 
   )
 }
 
-function Tip({ label, children }: { label: string; children: ReactNode }) {
+export function Tip({ label, children }: { label: string; children: ReactNode }) {
   const id = `${label.replace(/\W+/g, '-').toLowerCase()}-help`
   return (
     <span className="tip">

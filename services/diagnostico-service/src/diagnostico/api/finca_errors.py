@@ -6,6 +6,9 @@ from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from diagnostico.domain.exceptions.dataset import FALLA as FALLA_DATASET
+from diagnostico.domain.exceptions.dataset import OBLIGATORIOS as OBLIGATORIOS_DATASET
+from diagnostico.domain.exceptions.dataset import DatasetError
 from diagnostico.domain.exceptions.fincas import FALLA, OBLIGATORIOS, FincaError
 
 logger = logging.getLogger(__name__)
@@ -25,6 +28,8 @@ _RUTAS = [
 
 
 def falla_de(request: Request) -> str | None:
+    if request.method == "POST" and re.match(r"^/api/v1/dataset/muestras/?$", request.url.path):
+        return FALLA_DATASET
     for method, pattern, key in _RUTAS:
         if request.method == method and re.match(pattern, request.url.path):
             return FALLA[key]
@@ -38,8 +43,17 @@ async def finca_error(request: Request, exc: FincaError) -> JSONResponse:
     return JSONResponse(status_code=exc.status, content=content)
 
 
+async def dataset_error(request: Request, exc: DatasetError) -> JSONResponse:
+    content: dict[str, object] = {"error": type(exc).__name__, "message": exc.message}
+    if exc.field:
+        content["field"] = exc.field
+    return JSONResponse(status_code=exc.status, content=content)
+
+
 def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse | None:
-    """Datos mal formados en fincas o cultivos: se responde con el texto de campos obligatorios."""
+    """Datos mal formados en fincas, cultivos o muestras: texto de campos obligatorios."""
+    if request.url.path.startswith("/api/v1/dataset/"):
+        return JSONResponse(status_code=422, content={"error": "validation_error", "message": OBLIGATORIOS_DATASET})
     if falla_de(request) is None:
         return None
     return JSONResponse(status_code=422, content={"error": "validation_error", "message": OBLIGATORIOS})
