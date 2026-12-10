@@ -57,6 +57,8 @@ abstract final class NpIcons {
   static const phonelinkLock = IconData(0xe0dc, fontFamily: _f);
   static const lock = IconData(0xe897, fontFamily: _f);
   static const contentCopy = IconData(0xe14d, fontFamily: _f);
+  static const markEmailRead = IconData(0xf18c, fontFamily: _f);
+  static const info = IconData(0xe88e, fontFamily: _f);
 }
 
 const npTitle = TextStyle(

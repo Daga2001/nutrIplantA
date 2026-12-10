@@ -12,6 +12,8 @@ import 'features/fincas/view/mis_fincas_view.dart';
 import 'features/home/home_shell.dart';
 import 'features/profile/mi_perfil_page.dart';
 import 'features/profile/security_repository.dart';
+import 'features/recovery/recovery_repository.dart';
+import 'features/recovery/recuperar_page.dart';
 import 'features/session/data/session_repository.dart';
 import 'features/session/data/session_storage.dart';
 import 'features/session/session_controller.dart';
@@ -71,6 +73,7 @@ class _NutriplantaAppState extends State<NutriplantaApp> {
   );
   late final fincas = HttpFincasRepository(widget.client, apiBaseUrl, session);
   late final seguridad = HttpSecurityRepository(widget.client, apiBaseUrl, session);
+  late final recuperacion = HttpRecoveryRepository(widget.client, apiBaseUrl);
   final navigator = GlobalKey<NavigatorState>();
 
   @override
@@ -132,7 +135,10 @@ class _NutriplantaAppState extends State<NutriplantaApp> {
           ),
         ),
       ),
-      onForgotPassword: () => Navigator.of(context).pushNamed('/recuperar'),
+      // HU_NTP_03 (M-03) y A6: también desde el bloqueo por intentos fallidos.
+      onForgotPassword: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => RecuperarPage(repository: recuperacion)),
+      ),
     );
   }
 
