@@ -140,6 +140,9 @@ Future<void> llenarFormulario(
 void main() {
   // Debe ir primero: conecta la prueba con el celular y con `flutter drive`.
   binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // Al terminar cada prueba Flutter devuelve la pantalla a su estado normal,
+  // así que cada prueba debe volver a prepararla para las capturas.
+  setUp(() => superficieConvertida = false);
 
   group('Registro en la app móvil (HU_NTP_01)', () {
     testWidgets(

@@ -20,6 +20,11 @@ adb wait-for-device
 DISPOSITIVO="$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')"
 echo "Celular o emulador: ${DISPOSITIVO}"
 
+# En emuladores lentos el lanzador de Android a veces muestra «no responde».
+# No afecta la prueba, pero tapa el video: se ocultan esos avisos.
+adb -s "$DISPOSITIVO" shell settings put global hide_error_dialogs 1 || true
+adb -s "$DISPOSITIVO" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null || true
+
 # Graba la pantalla en tramos de 3 minutos (el máximo de screenrecord).
 (
   tramo=0
