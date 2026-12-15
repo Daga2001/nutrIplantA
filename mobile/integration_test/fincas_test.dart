@@ -7,6 +7,7 @@ import 'package:nutriplanta/features/fincas/data/fincas_cache.dart';
 import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
 
+import 'evidencia.dart';
 import 'sesion_test.dart'
     show
         captura,
@@ -73,10 +74,12 @@ void main() {
   sesion.binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('Fincas y cultivos del supervisor (HU_NTP_07 a HU_NTP_14)', () {
+    tearDown(() => historia('FIN'));
+
     testWidgets(
-      '11. Registra, consulta, edita y elimina una finca y su cultivo',
+      '11. Registra, consulta, edita y elimina una finca y un cultivo',
       (tester) async {
-        final nombre =
+        var nombre =
             'Finca Robot ${DateTime.now().millisecondsSinceEpoch % 1000000}';
         await tester.pumpWidget(
           NutriplantaApp(
@@ -87,6 +90,7 @@ void main() {
         await entrarComoSupervisor(tester);
 
         // M-08 Mis fincas desde la pestaña «Fincas».
+        historia('HU_NTP_07');
         await tester.tap(find.text('Fincas'));
         await esperar(tester, find.text('Mis fincas'));
         await esperar(tester, find.byKey(const Key('registrar-finca')));
@@ -162,7 +166,68 @@ void main() {
         );
         await esperar(tester, find.byKey(const Key('fincas-list')));
 
+        // HU_NTP_08: la finca aparece en la lista con sus datos y abre su detalle.
+        historia('HU_NTP_08');
+        expect(find.textContaining('0 cultivos'), findsOneWidget);
+        await captura(tester, '25_consultar_fincas');
+        await tocarEn(
+          tester,
+          lista('fincas-list'),
+          find.byKey(Key('finca-$nombre')),
+        );
+        await esperar(tester, find.text('Datos de la finca'));
+        await captura(tester, '26_detalle_finca');
+        await subir(tester, lista('detalle-finca-list'));
+        await tester.tap(find.widgetWithText(TextButton, 'Mis fincas'));
+        await esperar(tester, find.byKey(const Key('fincas-list')));
+
+        // HU_NTP_09: «Editar» en Mis fincas abre el formulario de la finca (M-10).
+        historia('HU_NTP_09');
+        final tarjeta = find
+            .ancestor(
+              of: find.byKey(Key('finca-$nombre')),
+              matching: find.byType(Column),
+            )
+            .first;
+        await tocarEn(
+          tester,
+          lista('fincas-list'),
+          find.descendant(of: tarjeta, matching: find.text('Editar')),
+        );
+        await esperar(tester, find.byKey(const Key('detalle-finca-list')));
+        final anterior = nombre;
+        nombre = '$anterior Norte';
+        await escribir(
+          tester,
+          'detalle-finca-list',
+          campo('finca-nombre'),
+          nombre,
+        );
+        await escribir(
+          tester,
+          'detalle-finca-list',
+          campo('finca-ubicacion'),
+          'Vereda Morelia, Roldanillo',
+        );
+        await captura(tester, '27_editar_finca');
+        await tocarEn(
+          tester,
+          lista('detalle-finca-list'),
+          find.byKey(const Key('guardar-cambios-finca')),
+        );
+        await esperar(
+          tester,
+          find.text('La información de la finca fue actualizada correctamente.'),
+        );
+        await esperar(tester, find.byKey(Key('finca-$nombre')));
+        // El detalle termina de cerrarse: su título todavía decía el nombre anterior.
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(anterior), findsNothing);
+        expect(find.textContaining('Vereda Morelia'), findsOneWidget);
+        await captura(tester, '28_finca_actualizada');
+
         // M-10 Detalle de finca y M-12 Registrar cultivo.
+        historia('HU_NTP_11');
         await tocarEn(
           tester,
           lista('fincas-list'),
@@ -212,6 +277,7 @@ void main() {
         await esperar(tester, find.text('1 registrados'));
 
         // M-11 Cultivos.
+        historia('HU_NTP_12');
         await tocarEn(
           tester,
           lista('detalle-finca-list'),
@@ -225,6 +291,7 @@ void main() {
         await captura(tester, '22_cultivos');
 
         // HU_NTP_13: editar el cultivo con el mismo formulario.
+        historia('HU_NTP_13');
         await tocarEn(
           tester,
           lista('cultivos-list'),
@@ -237,6 +304,7 @@ void main() {
           campo('cultivo-edad'),
           '37',
         );
+        await captura(tester, '29_editar_cultivo');
         await tocarEn(
           tester,
           lista('cultivo-form-list'),
@@ -249,8 +317,10 @@ void main() {
           ),
         );
         await esperar(tester, find.textContaining('37 meses'));
+        await captura(tester, '30_cultivo_actualizado');
 
         // M-11b Eliminar cultivo.
+        historia('HU_NTP_14');
         await tocarEn(
           tester,
           lista('cultivos-list'),
@@ -267,6 +337,8 @@ void main() {
           find.text('El cultivo fue eliminado correctamente.'),
         );
         await esperar(tester, find.text('No existen cultivos registrados.'));
+        await captura(tester, '31_cultivo_eliminado');
+        historia('HU_NTP_10');
 
         // Volver a Mis fincas y M-08b Eliminar finca.
         await tester.pump(const Duration(seconds: 1));
@@ -292,6 +364,7 @@ void main() {
           tester,
           find.text('La finca fue eliminada correctamente.'),
         );
+        await captura(tester, '32_finca_eliminada');
         await tester.pump(const Duration(seconds: 1));
         expect(find.text(nombre), findsNothing);
       },

@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
 
+import 'evidencia.dart';
+
 const clave = String.fromEnvironment('E2E_PASSWORD');
 const agricultor = String.fromEnvironment('E2E_FARMER_USER');
 const supervisor = String.fromEnvironment('E2E_SUPERVISOR_USER');
@@ -57,6 +59,7 @@ Future<void> esperar(
 
 Future<void> captura(WidgetTester tester, String nombre) async {
   if (defaultTargetPlatform != TargetPlatform.android) return;
+  if (grabando) return capturaDelVideo(tester, nombre);
   try {
     if (!superficieConvertida) {
       await binding.convertFlutterSurfaceToImage();
@@ -192,6 +195,9 @@ void main() {
   setUp(() => superficieConvertida = false);
 
   group('Iniciar y cerrar sesión en la app (HU_NTP_02 y HU_NTP_04)', () {
+    setUp(() => historia('HU_NTP_02'));
+    tearDown(() => historia('FIN'));
+
     testWidgets(
       '7. Un agricultor entra con «Recordarme», la app recuerda la sesión y la cierra desde el Menú',
       (tester) async {
@@ -214,6 +220,7 @@ void main() {
         await esperar(tester, find.textContaining(', Carlos'));
         expect(find.text('Usuario o correo'), findsNothing);
 
+        historia('HU_NTP_04');
         await tester.tap(find.text('Menú'));
         await esperar(tester, find.text('Cerrar sesión'));
         expect(find.text('Carlos Ramírez'), findsOneWidget);

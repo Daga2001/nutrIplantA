@@ -4,9 +4,8 @@
  * Las cuentas las crea scripts/dev/preparar_cuentas_robot.sh.
  */
 import { test, expect, Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { shot } from './evidencia'
 
-const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
 const password = process.env.E2E_PASSWORD || 'Prueba-Robot-2026!'
 const internalUrl = process.env.DIAGNOSTICO_INTERNAL_URL || 'http://127.0.0.1:8002'
 const internalToken = process.env.INTERNAL_API_TOKEN || ''
@@ -14,11 +13,6 @@ const env = (name: string) => {
   const value = process.env[name]
   if (!value) throw new Error(`Falta ${name}: ejecute scripts/dev/preparar_cuentas_robot.sh`)
   return value
-}
-
-async function shot(page: Page, name: string) {
-  await mkdir(directory, { recursive: true })
-  await page.screenshot({ path: `${directory}/${name}.png`, fullPage: true })
 }
 
 async function login(page: Page, identifier: string, secret = password, remember = false) {
@@ -37,7 +31,7 @@ async function lastCode(page: Page, recipientId: string) {
   return messages[messages.length - 1].code
 }
 
-test('investigador entra con «Recordarme», recarga sin perder la sesión y la cierra', async ({ page, context }) => {
+test('investigador entra con «Recordarme» y recarga sin perder la sesión', { tag: '@HU_NTP_02' }, async ({ page, context }) => {
   await page.goto('/login')
   await expect(page.getByText('Agricultores y supervisores: use la app del celular.')).toBeVisible()
   await shot(page, 'web-W01-inicio-de-sesion')
@@ -56,6 +50,14 @@ test('investigador entra con «Recordarme», recarga sin perder la sesión y la 
 
   await page.reload()
   await expect(page.getByRole('heading', { name: /, Ana$/ })).toBeVisible()
+})
+
+test('investigador cierra la sesión desde el menú y ya no puede volver sin entrar', { tag: '@HU_NTP_04' }, async ({ page, context }) => {
+  await page.goto('/login')
+  await login(page, env('E2E_INV_USER'))
+  await expect(page.getByRole('heading', { name: /, Ana$/ })).toBeVisible()
+  expect((await context.cookies()).some((c) => c.name === 'refresh_token')).toBe(true)
+  await shot(page, 'web-HU04-sesion-abierta')
 
   await page.getByRole('button', { name: 'Cerrar sesión' }).click()
   await expect(page).toHaveURL(/\/login$/)
@@ -66,7 +68,7 @@ test('investigador entra con «Recordarme», recarga sin perder la sesión y la 
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test('administrador pasa por el segundo paso con un código por correo', async ({ page }) => {
+test('administrador pasa por el segundo paso con un código por correo', { tag: '@HU_NTP_02' }, async ({ page }) => {
   await page.goto('/login')
   await login(page, env('E2E_ADMIN_USER'))
   await expect(page.getByRole('heading', { name: 'Confirme que es usted' })).toBeVisible()
@@ -91,7 +93,7 @@ test('administrador pasa por el segundo paso con un código por correo', async (
   await expect(page.getByText('La sesión ha finalizado correctamente.')).toBeVisible()
 })
 
-test('agricultor en la web recibe el mensaje con la pista; pendiente ve W-01b', async ({ page }) => {
+test('agricultor en la web recibe el mensaje con la pista; pendiente ve W-01b', { tag: '@HU_NTP_02' }, async ({ page }) => {
   await page.goto('/login')
   await login(page, env('E2E_FARMER_USER'))
   await expect(page.getByText('Usuario o contraseña incorrectos.')).toBeVisible()
@@ -110,7 +112,7 @@ test('agricultor en la web recibe el mensaje con la pista; pendiente ve W-01b', 
   await expect(page.getByText('El correo electrónico no tiene un formato válido.')).toBeVisible()
 })
 
-test('cinco intentos fallidos bloquean 15 minutos y ofrecen crear una contraseña nueva', async ({ page }) => {
+test('cinco intentos fallidos bloquean 15 minutos y ofrecen crear una contraseña nueva', { tag: '@HU_NTP_02' }, async ({ page }) => {
   const nobody = `nadie.${Date.now()}`
   await page.goto('/login')
   for (let attempt = 1; attempt <= 4; attempt++) {

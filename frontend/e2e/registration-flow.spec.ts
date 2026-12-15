@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test'
 import { appendFile, mkdir } from 'node:fs/promises'
-const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
+import { directory, shot } from './evidencia'
 const password = 'Investiga2026!'
 const route = '/api/v1/auth/register'
 async function fill(page: Page, username: string, email = '') {
@@ -17,7 +17,7 @@ async function submit(page: Page) {
   return response
 }
 
-test('login registration entry, cancel and policy preserve the approved navigation', async ({ page }) => {
+test('login registration entry, cancel and policy preserve the approved navigation', { tag: '@HU_NTP_01' }, async ({ page }) => {
   await page.goto('/login')
   await page.getByRole('link', { name: 'Registrarme', exact: true }).click()
   await expect(page).toHaveURL(/\/register$/)
@@ -40,7 +40,7 @@ test('login registration entry, cancel and policy preserve the approved navigati
   await expect(page.getByLabel('Nombre de usuario', { exact: true })).toHaveValue('')
 })
 
-test('real email registration, case-insensitive conflicts and pending login rejection', async ({ page }) => {
+test('real email registration, case-insensitive conflicts and pending login rejection', { tag: '@HU_NTP_01' }, async ({ page }) => {
   await mkdir(directory, { recursive: true })
   const stamp = Date.now()
   const username = `email.${stamp}`
@@ -56,7 +56,7 @@ test('real email registration, case-insensitive conflicts and pending login reje
   await appendFile(`${directory}/registration-rows.jsonl`, JSON.stringify({ ...body, observed_at: new Date().toISOString() }) + '\n')
   await expect(page.getByText('Su cuenta fue registrada y está pendiente de aprobación. Le avisaremos por correo cuando un administrador la apruebe.')).toBeVisible()
   await expect(page.getByText(/No le llegará ningún aviso/)).toHaveCount(0)
-  await page.screenshot({ path: `${directory}/web-success-with-email.png`, fullPage: true })
+  await shot(page, 'web-success-with-email')
   await page.getByRole('link', { name: 'Volver a iniciar sesión' }).click()
   await expect(page).toHaveURL(/\/login$/)
   const login = await page.request.post('/api/v1/auth/login', { data: { identifier: email, password, client: 'web' } })
@@ -68,17 +68,17 @@ test('real email registration, case-insensitive conflicts and pending login reje
   expect(duplicateUsername.status()).toBe(409)
   await expect(page.locator('#username-error')).toHaveText(/Ese nombre de usuario ya lo tiene otra persona/)
   await expect(page.getByLabel('Nombre de usuario', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-  await page.screenshot({ path: `${directory}/web-duplicate-username.png`, fullPage: true })
+  await shot(page, 'web-duplicate-username')
   await page.goto('/register')
   await fill(page, `dup.${Date.now()}`, email.toUpperCase())
   const duplicateEmail = await submit(page)
   expect(duplicateEmail.status()).toBe(409)
   await expect(page.locator('#email-error')).toHaveText(/Ya existe una cuenta registrada con este correo electrónico\./)
-  await page.screenshot({ path: `${directory}/web-duplicate-email.png`, fullPage: true })
+  await shot(page, 'web-duplicate-email')
   await appendFile(`${directory}/registration-negative.jsonl`, JSON.stringify({ username, duplicate_username: duplicateUsername.status(), duplicate_email: duplicateEmail.status(), pending_login: login.status() }) + '\n')
 })
 
-test('field validation prevents invalid browser submissions and the gateway rejects bypasses', async ({ page }) => {
+test('field validation prevents invalid browser submissions and the gateway rejects bypasses', { tag: '@HU_NTP_01' }, async ({ page }) => {
   await mkdir(directory, { recursive: true })
   await page.goto('/register')
   let posts = 0
@@ -103,7 +103,7 @@ test('field validation prevents invalid browser submissions and the gateway reje
   await page.getByRole('button', { name: 'Registrarme', exact: true }).click()
   await expect(page.getByText('Debe aceptar la política de tratamiento de datos personales para registrarse.')).toBeVisible()
   expect(posts).toBe(0)
-  await page.screenshot({ path: `${directory}/web-consent-error.png`, fullPage: true })
+  await shot(page, 'web-consent-error')
   const username = `reject.${Date.now()}`
   const valid = { username, full_name: 'Rejected Web Test', email: null, password, confirm_password: password, role: 'INVESTIGADOR', policy_accepted: true }
   const statuses = []

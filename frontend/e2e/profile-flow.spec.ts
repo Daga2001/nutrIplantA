@@ -5,9 +5,8 @@
  */
 import { test, expect, Page } from '@playwright/test'
 import { createHmac } from 'node:crypto'
-import { mkdir } from 'node:fs/promises'
+import { shot } from './evidencia'
 
-const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
 const password = process.env.E2E_PASSWORD || 'Prueba-Robot-2026!'
 const internalUrl = process.env.DIAGNOSTICO_INTERNAL_URL || 'http://127.0.0.1:8002'
 const internalToken = process.env.INTERNAL_API_TOKEN || ''
@@ -15,11 +14,6 @@ const env = (name: string) => {
   const value = process.env[name]
   if (!value) throw new Error(`Falta ${name}: ejecute scripts/dev/preparar_cuentas_robot.sh`)
   return value
-}
-
-async function shot(page: Page, name: string) {
-  await mkdir(directory, { recursive: true })
-  await page.screenshot({ path: `${directory}/${name}.png`, fullPage: true })
 }
 
 /** Código de 6 números de una app de códigos (RFC 6238), como Google Authenticator. */
@@ -50,7 +44,7 @@ async function login(page: Page) {
   await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click()
 }
 
-test('una investigadora protege su cuenta desde Mi perfil y entra con la app de códigos', async ({ page }) => {
+test('una investigadora protege su cuenta desde Mi perfil y entra con la app de códigos', { tag: '@HU_NTP_05' }, async ({ page }) => {
   await login(page)
   await expect(page).toHaveURL(/\/inicio$/)
   await page.getByRole('navigation', { name: 'Menú principal' }).getByRole('link', { name: 'Mi perfil' }).click()

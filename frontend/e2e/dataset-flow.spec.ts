@@ -4,10 +4,9 @@
  * Garage (scripts/dev/encender_garage.sh); sin Garage, en una carpeta local.
  */
 import { test, expect, Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
+import { shot } from './evidencia'
 
-const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
 const password = process.env.E2E_PASSWORD || 'Prueba-Robot-2026!'
 const fixtures = path.join(path.dirname(new URL(import.meta.url).pathname), 'fixtures')
 const env = (name: string) => {
@@ -16,12 +15,7 @@ const env = (name: string) => {
   return value
 }
 
-async function shot(page: Page, name: string) {
-  await mkdir(directory, { recursive: true })
-  await page.screenshot({ path: `${directory}/${name}.png`, fullPage: true })
-}
-
-test('una investigadora carga el haz y el envés de una hoja al banco de imágenes', async ({ page }) => {
+test('una investigadora carga el haz y el envés de una hoja al banco de imágenes', { tag: '@HU_NTP_32' }, async ({ page }) => {
   await page.goto('/login')
   await page.getByLabel('Usuario o correo', { exact: true }).fill(env('E2E_INV_USER'))
   await page.getByLabel('Contraseña', { exact: true }).fill(password)

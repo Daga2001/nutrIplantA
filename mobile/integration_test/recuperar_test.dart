@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nutriplanta/features/fincas/data/fincas_cache.dart';
 import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
+import 'evidencia.dart';
 import 'sesion_test.dart'
     show agricultor, buzon, captura, escribirTexto, esperar, listaLogin, supervisor, supervisorId, tocarEn, tokenInterno;
 import 'sesion_test.dart' as sesion show binding;
@@ -41,6 +42,9 @@ Future<void> pedirEnlace(WidgetTester tester, String usuario) async {
 void main() {
   sesion.binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   group('Recuperar la contraseña en la app (HU_NTP_03)', () {
+    setUp(() => historia('HU_NTP_03'));
+    tearDown(() => historia('FIN'));
+
     testWidgets('12. Pide el enlace desde Iniciar sesión; la respuesta es la misma con o sin correo', (tester) async {
       await tester.pumpWidget(
         NutriplantaApp(key: UniqueKey(), storage: MemorySessionStorage(), fincasCache: MemoryFincasCache()),
@@ -48,7 +52,7 @@ void main() {
       await esperar(tester, find.byKey(const Key('login-list')));
       await tocarEn(tester, listaLogin, find.text('¿Olvidó su contraseña?'));
       await esperar(tester, find.text('Recuperar el acceso'));
-      await captura(tester, '30_recuperar');
+      await captura(tester, '40_recuperar');
 
       await tocarEn(tester, listaRecuperar, find.byKey(const Key('recuperar-enviar')));
       await esperar(tester, find.text('Debe ingresar un correo electrónico.'));
@@ -57,7 +61,7 @@ void main() {
       await pedirEnlace(tester, agricultor);
       await esperar(tester, find.text('Revise su correo'));
       expect(find.text(enviado), findsOneWidget);
-      await captura(tester, '31_enlace_enviado');
+      await captura(tester, '41_enlace_enviado');
       await tester.tap(find.byKey(const Key('enviado-volver')));
       await esperar(tester, find.byKey(const Key('login-list')));
       // Espera a que terminen de salir las pantallas anteriores antes de abrir otra.

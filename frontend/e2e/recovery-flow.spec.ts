@@ -4,9 +4,8 @@
  * scripts/dev/preparar_cuentas_robot.sh (E2E_RECOVERY_USER, con correo).
  */
 import { test, expect, Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { shot } from './evidencia'
 
-const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
 const password = process.env.E2E_PASSWORD || 'Prueba-Robot-2026!'
 const internalUrl = process.env.DIAGNOSTICO_INTERNAL_URL || 'http://127.0.0.1:8002'
 const internalToken = process.env.INTERNAL_API_TOKEN || ''
@@ -16,11 +15,6 @@ const env = (name: string) => {
   const value = process.env[name]
   if (!value) throw new Error(`Falta ${name}: ejecute scripts/dev/preparar_cuentas_robot.sh`)
   return value
-}
-
-async function shot(page: Page, name: string) {
-  await mkdir(directory, { recursive: true })
-  await page.screenshot({ path: `${directory}/${name}.png`, fullPage: true })
 }
 
 async function login(page: Page, identifier: string, secret: string, remember = false) {
@@ -44,7 +38,7 @@ async function linkToken(page: Page, recipientId: string, count: number) {
   return links[links.length - 1].split('#token=')[1]
 }
 
-test('pide el enlace, crea la contraseña nueva, cierra las otras sesiones y el enlace no sirve dos veces', async ({ browser, page }) => {
+test('pide el enlace, crea la contraseña nueva, cierra las otras sesiones y el enlace no sirve dos veces', { tag: '@HU_NTP_03' }, async ({ browser, page }) => {
   const usuario = env('E2E_RECOVERY_USER')
   const id = env('E2E_RECOVERY_ID')
 

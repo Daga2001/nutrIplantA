@@ -4,9 +4,8 @@
  * iniciar sesión con esas cuentas.
  */
 import { test, expect, Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { shot } from './evidencia'
 
-const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
 const password = process.env.E2E_PASSWORD || 'Prueba-Robot-2026!'
 const internalUrl = process.env.DIAGNOSTICO_INTERNAL_URL || 'http://127.0.0.1:8002'
 const internalToken = process.env.INTERNAL_API_TOKEN || ''
@@ -14,11 +13,6 @@ const env = (name: string) => {
   const value = process.env[name]
   if (!value) throw new Error(`Falta ${name}: ejecute scripts/dev/preparar_cuentas_robot.sh`)
   return value
-}
-
-async function shot(page: Page, name: string) {
-  await mkdir(directory, { recursive: true })
-  await page.screenshot({ path: `${directory}/${name}.png`, fullPage: true })
 }
 
 async function login(page: Page, identifier: string) {
@@ -41,7 +35,7 @@ async function loginAdmin(page: Page) {
   await expect(page).toHaveURL(/\/inicio$/)
 }
 
-test('un administrador aprueba y rechaza cuentas de investigador', async ({ page, browser }) => {
+test('un administrador aprueba y rechaza cuentas de investigador', { tag: '@HU_NTP_42' }, async ({ page, browser }) => {
   const toApprove = env('E2E_TO_APPROVE_USER')
   const toReject = env('E2E_TO_REJECT_USER')
   await loginAdmin(page)

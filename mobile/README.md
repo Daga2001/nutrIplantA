@@ -5,10 +5,12 @@ Flutter Android registration source under SCRUM-16.
 ## Automated tests
 
 - `flutter analyze` and `flutter test` (widget and BLoC tests in `test/`) run on every push to `dguzman` and on pull requests, in the `flutter` job of `.github/workflows/registration.yml`, which also builds the debug APK.
-- Robot tests (`integration_test/app_test.dart`, which runs `registro_test.dart` and `sesion_test.dart`): the `android-robot` job starts PostgreSQL, the auth-service, the diagnostico-service (with the development outbox for verification codes) and the gateway, creates test accounts with `scripts/dev/preparar_cuentas_robot.sh`, boots an Android emulator (API 34) and lets the robot use the real app.
+- Robot tests (`integration_test/app_test.dart`, which runs the sign-up, session, farm and recovery robots): the `android-robot` job starts PostgreSQL, the auth-service, the diagnostico-service (with the development outbox for verification codes) and the gateway, creates test accounts with `scripts/dev/preparar_cuentas_robot.sh`, boots an Android emulator (API 34) and lets the robot use the real app.
   - Sign-up (HU_NTP_01): policy, empty-form and password-mismatch errors, farmer and supervisor sign-up, repeated username.
   - Sign-in and sign-out (HU_NTP_02, HU_NTP_04): farmer with «Recordarme» (the session survives reopening the app thanks to the phone's secure storage), sign-out from the Menu, researcher on the app (platform hint), supervisor with the second step (code read from the outbox) and the 15-minute lock after five failures.
-  - Screenshots (`build/capturas/`), a screen recording (`build/video/`) and the server logs are attached to the run as the `robot-android` artifact.
+  - Farms and crops (HU_NTP_07 to HU_NTP_14): register, list, edit and delete a farm and a crop.
+  - Password recovery (HU_NTP_03): request the link from the sign-in screen.
+  - Evidence: normal runs store no files. Build with `--dart-define=E2E_PAUSA_MS=1500` and run `tool/robot_android.sh` with `EVIDENCIA=1` to get one video per user story (`build/video/HU_NTP_NN.mp4`) and the screenshots taken from it (`build/video/capturas/`); this needs ffmpeg. On GitHub, run the workflow by hand with «evidencia»; the files are deleted after one day. Evidence never goes into the repository.
 - To run the robots on your own emulator or phone: start the server with `bash scripts/dev/encender_servidor_robot.sh`, create the accounts with `bash scripts/dev/preparar_cuentas_robot.sh cuentas.env` (from `services/auth-service`), build with `flutter build apk --debug --target=integration_test/app_test.dart --dart-define-from-file=config/development.example.json` plus one `--dart-define` per value in `cuentas.env` and `INTERNAL_API_TOKEN`, and run `bash tool/robot_android.sh`.
 
 Still manual: a check on a physical phone and live Novu email delivery. This is not whole-story acceptance.

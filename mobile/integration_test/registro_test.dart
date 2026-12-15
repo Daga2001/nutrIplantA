@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nutriplanta/features/session/data/session_storage.dart';
 import 'package:nutriplanta/main.dart';
 
+import 'evidencia.dart';
 import 'sesion_test.dart' show escribirTexto, esperarQueSeQuede;
 
 const mensajeExito =
@@ -77,6 +78,7 @@ Future<void> buscarHaciaArriba(WidgetTester tester, Finder buscado) async {
 /// Si la captura falla, la prueba sigue: lo que se comprueba son los textos.
 Future<void> captura(WidgetTester tester, String nombre) async {
   if (defaultTargetPlatform != TargetPlatform.android) return;
+  if (grabando) return capturaDelVideo(tester, nombre);
   try {
     if (!superficieConvertida) {
       await binding.convertFlutterSurfaceToImage();
@@ -92,6 +94,7 @@ Future<void> captura(WidgetTester tester, String nombre) async {
 /// Abre la app (empieza en Iniciar sesión) y entra a «Crear cuenta».
 /// La sesión se guarda en memoria para no mezclarse con otras pruebas.
 Future<void> abrirApp(WidgetTester tester) async {
+  historia('HU_NTP_01');
   await tester.pumpWidget(NutriplantaApp(storage: MemorySessionStorage()));
   await irARegistro(tester);
 }
@@ -194,6 +197,8 @@ void main() {
   setUp(() => superficieConvertida = false);
 
   group('Registro en la app móvil (HU_NTP_01)', () {
+    tearDown(() => historia('FIN'));
+
     testWidgets(
       '1. La pantalla Crear cuenta abre y la política se puede leer',
       (tester) async {

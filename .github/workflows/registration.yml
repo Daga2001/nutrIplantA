@@ -7,6 +7,11 @@ on:
     branches: [dguzman]
   # Permite correrlo a mano desde la pestaña Actions de GitHub.
   workflow_dispatch:
+    inputs:
+      evidencia:
+        description: Grabar capturas y un video por historia (se borran solos en 1 día)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -76,7 +81,8 @@ jobs:
   android-robot:
     # Prueba robot: un celular Android virtual usa la app como lo haría una
     # persona, contra el servidor real (gateway, cuentas y PostgreSQL) que
-    # corre en esta misma máquina. Guarda capturas y video como evidencia.
+    # corre en esta misma máquina. Normalmente no guarda ningún archivo; solo si se
+    # pide a mano con «evidencia» deja capturas y video, que GitHub borra en 1 día.
     runs-on: ubuntu-latest
     timeout-minutes: 50
     services:
@@ -137,7 +143,8 @@ jobs:
                 --dart-define=E2E_SUPERVISOR_ID="$E2E_SUPERVISOR_ID" \
                 --dart-define=E2E_INV_USER="$E2E_INV_USER" \
                 --dart-define=DIAGNOSTICO_INTERNAL_URL=http://10.0.2.2:8002 \
-                --dart-define=INTERNAL_API_TOKEN="$INTERNAL_API_TOKEN"; then
+                --dart-define=INTERNAL_API_TOKEN="$INTERNAL_API_TOKEN" \
+                --dart-define=E2E_PAUSA_MS="${{ inputs.evidencia && '1500' || '0' }}"; then
               exit 0
             fi
             echo "La compilación falló (intento $intento de 3). Si fue un límite de descargas, se reintenta en 60 segundos."
@@ -151,6 +158,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Prender el celular virtual y correr la prueba robot
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          EVIDENCIA: ${{ inputs.evidencia && '1' || '' }}
         with:
           api-level: 34
           target: google_apis
@@ -160,23 +169,22 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: mobile
           script: bash tool/robot_android.sh
-      - name: Guardar capturas, video y registros del servidor
-        if: always()
+      - name: Entregar las evidencias pedidas (1 día)
+        if: always() && inputs.evidencia
         uses: actions/upload-artifact@v4
         with:
-          name: robot-android
-          path: |
-            mobile/build/capturas/
-            mobile/build/video/
-            ${{ runner.temp }}/auth-service.log
-            ${{ runner.temp }}/diagnostico-service.log
-            ${{ runner.temp }}/gateway.log
+          name: evidencias-app
+          path: mobile/build/video/
+          retention-days: 1
           if-no-files-found: warn
+      - name: Mostrar los registros del servidor si algo falló
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/auth-service.log "$RUNNER_TEMP"/diagnostico-service.log "$RUNNER_TEMP"/gateway.log
 
   web-robot:
     # Prueba robot de la web: un navegador Chromium usa la plataforma como una
     # persona (iniciar sesión, segundo paso, bloqueo, cerrar sesión, registro)
-    # contra el servidor real. Guarda capturas como evidencia.
+    # contra el servidor real. No guarda archivos en GitHub.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -232,15 +240,6 @@ jobs:
           DIAGNOSTICO_INTERNAL_URL: http://127.0.0.1:8002
           EVIDENCE_DIR: ${{ github.workspace }}/frontend/test-results/evidence
         run: npx playwright test e2e/login-flow.spec.ts e2e/accounts-flow.spec.ts e2e/registration-flow.spec.ts e2e/dataset-flow.spec.ts e2e/profile-flow.spec.ts e2e/recovery-flow.spec.ts --reporter=line
-      - name: Guardar capturas y registros del servidor
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: robot-web
-          path: |
-            frontend/test-results/
-            ${{ runner.temp }}/auth-service.log
-            ${{ runner.temp }}/diagnostico-service.log
-            ${{ runner.temp }}/gateway.log
-            ${{ runner.temp }}/web.log
-          if-no-files-found: warn
+      - name: Mostrar los registros del servidor si algo falló
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/auth-service.log "$RUNNER_TEMP"/diagnostico-service.log "$RUNNER_TEMP"/gateway.log "$RUNNER_TEMP"/web.log
