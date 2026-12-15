@@ -1,0 +1,43 @@
+/* HU_NTP_32: piezas de W-05 y W-06, con los valores de np.css del prototipo. */
+.registration .wform { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+.registration .wbtn { min-height: 52px; width: auto; font-size: 18px; padding: 0 22px; border-radius: 26px; }
+.registration .btn.off { background: var(--gri-c); color: var(--uva2); cursor: not-allowed; }
+.registration .selw { position: relative; display: flex; align-items: center; }
+.registration .selw .inp { appearance: none; -webkit-appearance: none; padding-right: 48px; }
+.registration .selw .ic { position: absolute; right: 14px; pointer-events: none; }
+.registration .selw .inp:disabled { background: var(--enves); color: var(--uva2); }
+.registration .err { display: flex; gap: 8px; align-items: flex-start; font-size: 17px; font-weight: 700; color: var(--roj-t); line-height: 1.35; margin: 0; }
+.registration .err .ic { font-size: 22px; margin-top: 1px; }
+.registration .inp.bad { border-color: var(--roj-t); }
+.registration .lvl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.registration .lvl .opt { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px 16px; border-radius: 16px; border: 2px solid var(--linea); background: var(--sup); color: var(--uva); font-size: 18px; font-weight: 700; font-family: inherit; cursor: pointer; text-align: left; width: 100%; }
+.registration .lvl .opt:hover { border-color: var(--borde); }
+.registration .lvl .opt:focus-visible { outline: 3px solid var(--cie-t); outline-offset: 3px; }
+.registration .lvl .opt.on { border-color: var(--hoja); background: #F1FAF4; }
+.registration .lvl .ref { width: 100%; height: 104px; border-radius: 10px; border: 2px solid var(--linea); background: #F5F7F2; display: flex; align-items: center; justify-content: center; }
+.registration .lvl .ref img { width: 84px; height: 84px; }
+.registration .lvl .row2 { display: flex; align-items: center; gap: 10px; }
+.registration .lvl .dot { width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--borde); flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.registration .lvl .opt.on .dot { border-color: var(--hoja); }
+.registration .lvl .opt.on .dot::after { content: ''; width: 14px; height: 14px; border-radius: 7px; background: var(--hoja); }
+.registration .drop { border: 2px dashed var(--borde); border-radius: 16px; background: var(--sup); min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; }
+.registration .drop.over { border-color: var(--hoja); background: #F1FAF4; }
+.registration .drop.bad { border-color: var(--roj-t); background: #FFFBFA; }
+.registration .drop img.prev { max-width: 160px; max-height: 160px; border-radius: 10px; object-fit: contain; }
+.registration .drop .ic.l { font-size: 32px; color: var(--uva2); }
+.registration .drop p { margin: 0; font-size: 17px; }
+.registration .drop .nombre { font-size: 15px; color: var(--uva2); word-break: break-all; }
+.registration .act { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 14px; border-radius: 24px; border: 2px solid var(--linea); background: var(--sup); color: var(--uva); font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+.registration .act:focus-visible { outline: 3px solid var(--cie-t); outline-offset: 3px; }
+.registration .thumbs { display: flex; gap: 6px; }
+.registration .thumb { width: 44px; height: 44px; border-radius: 10px; background: var(--enves); display: inline-flex; align-items: center; justify-content: center; overflow: hidden; }
+.registration .thumb img { width: 44px; height: 44px; object-fit: cover; }
+.registration .prog { height: 12px; border-radius: 6px; background: var(--enves); overflow: hidden; }
+.registration .prog > span { display: block; height: 100%; background: var(--hoja); transition: width .2s; }
+.registration .s2 { display: block; color: var(--uva2); font-size: 15px; margin-top: 2px; }
+.registration .link-btn { background: none; border: 0; padding: 8px 0; color: var(--hoja); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; align-self: flex-start; min-height: 44px; }
+@media (max-width: 720px) { .registration .lvl { grid-template-columns: 1fr; } }
+.registration .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.registration .wh { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+.registration .wh .h { font-size: 32px; flex: 1 1 320px; min-width: 0; margin: 0; }
+.registration .wh .btn { flex: none; }

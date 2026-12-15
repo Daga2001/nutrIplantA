@@ -1,0 +1,38 @@
+import { test, expect } from '@playwright/test'
+import { mkdir, appendFile } from 'node:fs/promises'
+const directory = process.env.EVIDENCE_DIR || 'test-results/evidence'
+
+test('researcher registration reaches the real gateway and PostgreSQL', async ({ page }) => {
+  await mkdir(directory, { recursive: true })
+  await page.goto(`${process.env.REFERENCE_URL || 'http://127.0.0.1:15174'}/W02_Registro.dc.html`)
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: `${directory}/reference-web-form.png`, fullPage: true })
+  await page.goto('/register')
+  await page.getByLabel('Nombre completo', { exact: true }).fill('Ana Rojas Mejía')
+  await page.getByLabel('Nombre de usuario', { exact: true }).fill(`ana.${Date.now()}`)
+  await page.getByLabel('Contraseña', { exact: true }).fill('Investiga2026!')
+  await page.getByLabel('Confirmar contraseña', { exact: true }).fill('Investiga2026!')
+  await page.getByRole('checkbox').check()
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: `${directory}/web-form.png`, fullPage: true })
+  const response = page.waitForResponse(r => r.url().endsWith('/api/v1/auth/register') && r.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Registrarme', exact: true }).click()
+  const result = await response
+  expect(result.status()).toBe(201)
+  const body = await result.json()
+  expect(body.role).toBe('INVESTIGADOR')
+  expect(body.status).toBe('PENDIENTE_APROBACION')
+  expect(body.email).toBeNull()
+  await appendFile(`${directory}/registration-rows.jsonl`, JSON.stringify({ ...body, observed_at: new Date().toISOString() }) + '\n')
+  await expect(page.getByRole('heading', { name: 'Su cuenta fue registrada' })).toBeVisible()
+  await expect(page.getByText(/No le llegará ningún aviso/)).toBeVisible()
+  await page.screenshot({ path: `${directory}/web-success.png`, fullPage: true })
+  await page.goto('/register')
+  await page.getByRole('button', { name: 'Registrarme', exact: true }).click()
+  await expect(page.getByText('Debe aceptar la política de tratamiento de datos personales para registrarse.')).toBeVisible()
+  await page.screenshot({ path: `${directory}/web-errors.png`, fullPage: true })
+  await page.goto('/registration/W02c_Politica.dc.html')
+  await expect(page.getByText('Lo más importante, en pocas palabras')).toBeVisible()
+  expect(await page.getByText('Leer la política completa').getAttribute('href')).toBe('/registration/web-policy.pdf')
+  await page.screenshot({ path: `${directory}/web-policy.png`, fullPage: true })
+})

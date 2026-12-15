@@ -5,15 +5,21 @@ Proxy real con validación JWT, autorización por rol y rate limiting básico.
 """
 import logging
 import os
+from uuid import uuid4
 from contextlib import asynccontextmanager
 from typing import Any
 from collections.abc import AsyncIterator
 
 import httpx
+from starlette.background import BackgroundTask
 import jwt
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
+from app.registration_rate_limit import RegistrationRateLimiter
+from app.availability_privacy import configure_availability_log_privacy
+
+configure_availability_log_privacy()
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -35,23 +41,81 @@ PUBLIC_PATHS = {
     "/api/v1/health",
     "/api/v1/auth/login",
     "/api/v1/auth/register",
+    "/api/v1/auth/usernames/availability",
     "/api/v1/auth/refresh",
+    # El cierre de sesión funciona con la cookie aunque el access token ya haya vencido.
+    "/api/v1/auth/logout",
+    # HU_NTP_03: recuperar la contraseña (sin sesión; el enlace protege el cambio).
+    "/api/v1/auth/recuperar",
     "/api/v1/auth/health",
     "/api/v1/docs",
     "/api/v1/openapi.json",
+    # Fotos del banco de imágenes: las protege el enlace firmado que vence (HU_NTP_32 T1).
+    "/api/v1/dataset/archivos",
 }
 
 # Rutas que requieren rol específico
 ROLE_REQUIRED: dict[str, str] = {
     "/api/v1/investigador": "INVESTIGADOR",
     "/api/v1/admin": "ADMIN",
+    # HU_NTP_07 a HU_NTP_14: fincas y cultivos son del supervisor (se revisa también en el servicio).
+    "/api/v1/fincas": "SUPERVISOR",
+    "/api/v1/cultivos": "SUPERVISOR",
+    # HU_NTP_32: banco de imágenes de entrenamiento.
+    "/api/v1/dataset": "INVESTIGADOR",
 }
+DIAGNOSTICO_PREFIXES = (
+    "/api/v1/diagnostico", "/api/v1/cultivos", "/api/v1/fincas", "/api/v1/catalogos", "/api/v1/dataset",
+)
+# Dos fotos de hasta 50 MB cada una más los campos del formulario (HU_NTP_32 2.6 y 2.7).
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(101 * 1024 * 1024)))
+UPLOAD_TOO_LARGE = "El archivo supera el tamaño permitido."
+
+
+def _forbidden_message(path: str, method: str) -> str:
+    """Textos del backlog para fincas y cultivos; el texto general para lo demás."""
+    if path.startswith(("/api/v1/fincas", "/api/v1/cultivos")):
+        if method == "POST" and path.rstrip("/") == "/api/v1/fincas":
+            return "No posee permisos para registrar fincas."
+        if method == "GET":
+            return "No posee permisos para consultar esta información."
+        return "No posee permisos para administrar esta finca."
+    return "No tiene permisos para acceder a esta sección"
 
 
 # ============================================================
 # HTTP client compartido (connection pool)
 # ============================================================
 http_client: httpx.AsyncClient | None = None
+registration_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("REGISTRATION_RATE_LIMIT", "10")),
+    window=int(os.getenv("REGISTRATION_RATE_WINDOW_SECONDS", "60")),
+)
+availability_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("USERNAME_AVAILABILITY_RATE_LIMIT", "30")),
+    window=int(os.getenv("USERNAME_AVAILABILITY_RATE_WINDOW_SECONDS", "60")),
+)
+# HU_NTP_02 T4: límite de peticiones sobre /login (incluye el segundo paso) y /refresh.
+# Es aparte del bloqueo de 15 minutos por cuenta, que vive en auth-service y PostgreSQL.
+login_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("LOGIN_RATE_LIMIT", "20")),
+    window=int(os.getenv("LOGIN_RATE_WINDOW_SECONDS", "60")),
+)
+refresh_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("REFRESH_RATE_LIMIT", "30")),
+    window=int(os.getenv("REFRESH_RATE_WINDOW_SECONDS", "60")),
+)
+LOGIN_RATE_MESSAGE = "No fue posible iniciar sesión. Intente nuevamente."
+# HU_NTP_03 T4: límite sobre «Enviar enlace» (por IP) y sobre la página del enlace.
+recovery_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("RECOVERY_RATE_LIMIT", "10")),
+    window=int(os.getenv("RECOVERY_RATE_WINDOW_SECONDS", "900")),
+)
+recovery_link_limiter = RegistrationRateLimiter(
+    limit=int(os.getenv("RECOVERY_LINK_RATE_LIMIT", "30")),
+    window=int(os.getenv("RECOVERY_LINK_RATE_WINDOW_SECONDS", "60")),
+)
+RECOVERY_RATE_MESSAGE = "No fue posible procesar la solicitud de recuperación. Intente nuevamente."
 
 
 @asynccontextmanager
@@ -104,7 +168,7 @@ def _is_public(path: str) -> bool:
 def _required_role(path: str) -> str | None:
     """Retorna el rol requerido para el path, o None si no aplica."""
     for prefix, role in ROLE_REQUIRED.items():
-        if path.startswith(prefix):
+        if path == prefix or path.startswith(prefix + "/"):
             return role
     return None
 
@@ -126,7 +190,7 @@ def _get_target_url(path: str) -> str:
     """Determinar el servicio destino según el path."""
     if path.startswith("/api/v1/auth"):
         return AUTH_SERVICE_URL
-    if path.startswith("/api/v1/diagnostico") or path.startswith("/api/v1/cultivos"):
+    if any(path == p or path.startswith(p + "/") for p in DIAGNOSTICO_PREFIXES):
         return DIAGNOSTICO_SERVICE_URL
     return AUTH_SERVICE_URL
 
@@ -137,6 +201,41 @@ def _get_target_url(path: str) -> str:
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
     path = request.url.path
+
+    if request.method == "GET" and path.rstrip("/") == "/api/v1/auth/usernames/availability":
+        retry_after = availability_limiter.retry_after(request.client.host if request.client else "unknown")
+        if retry_after:
+            return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"}, content={
+                "error": "rate_limited", "message": "No fue posible completar el registro. Intente nuevamente.",
+            })
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    if request.method == "POST" and path.rstrip("/") == "/api/v1/auth/register":
+        retry_after = registration_limiter.retry_after(request.client.host if request.client else "unknown")
+        if retry_after:
+            return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after)}, content={
+                "error": "rate_limited", "message": "No fue posible completar el registro. Intente nuevamente.",
+            })
+
+    if request.method == "POST":
+        normalized = path.rstrip("/")
+        limiter = None
+        if normalized == "/api/v1/auth/login" or normalized.startswith("/api/v1/auth/login/"):
+            limiter = login_limiter
+        elif normalized == "/api/v1/auth/refresh":
+            limiter = refresh_limiter
+        elif normalized == "/api/v1/auth/recuperar":
+            limiter = recovery_limiter
+        elif normalized.startswith("/api/v1/auth/recuperar/"):
+            limiter = recovery_link_limiter
+        if limiter is not None:
+            retry_after = limiter.retry_after(request.client.host if request.client else "unknown")
+            if retry_after:
+                message = RECOVERY_RATE_MESSAGE if normalized.startswith("/api/v1/auth/recuperar") else LOGIN_RATE_MESSAGE
+                return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
+                                    content={"error": "rate_limited", "message": message})
 
     # Rutas de health y docs siempre pasan
     if path in {"/api/v1/health", "/", "/api/v1/docs", "/api/v1/openapi.json"}:
@@ -174,7 +273,7 @@ async def auth_middleware(request: Request, call_next) -> Response:  # type: ign
     if required and payload.get("role") != required:
         return JSONResponse(
             status_code=status.HTTP_403_FORBIDDEN,
-            content={"error": "forbidden", "message": "No tiene permisos para acceder a esta sección"},
+            content={"error": "forbidden", "message": _forbidden_message(path, request.method)},
         )
 
     # Añadir headers internos con datos del usuario
@@ -212,6 +311,20 @@ async def root() -> dict[str, str]:
 )
 async def proxy(request: Request, path: str) -> Response:
     """Reenvía la petición al servicio correspondiente."""
+    # Las fotos del banco de imágenes pasan en streaming, sin guardarlas completas
+    # en la memoria del gateway (HU_NTP_32 T1); el resto se lee completo.
+    streaming_upload = request.headers.get("content-type", "").startswith("multipart/form-data")
+    if streaming_upload:
+        declared = request.headers.get("content-length", "")
+        if not declared.isdigit():
+            return JSONResponse(
+                status_code=411,
+                content={"error": "length_required", "message": "No fue posible cargar las imágenes. Intente nuevamente."},
+            )
+        if int(declared) > MAX_UPLOAD_BYTES:
+            return JSONResponse(
+                status_code=413, content={"error": "payload_too_large", "message": UPLOAD_TOO_LARGE}
+            )
     if http_client is None:
         return JSONResponse(
             status_code=503,
@@ -226,25 +339,32 @@ async def proxy(request: Request, path: str) -> Response:
     # IMPORTANTE: eliminar X-User-* entrantes para evitar inyección
     headers = {
         k: v for k, v in request.headers.items()
-        if k.lower() not in {"host", "x-user-id", "x-user-role", "x-forwarded-for"}
+        if k.lower() not in {"host", "x-user-id", "x-user-role", "x-forwarded-for", "x-trace-id"}
     }
+
+    # trace_id para unir los logs de todos los servicios (T7).
+    incoming_trace = request.headers.get("x-trace-id", "")
+    headers["X-Trace-Id"] = incoming_trace if incoming_trace.isalnum() and len(incoming_trace) <= 64 else uuid4().hex
 
     # Añadir headers internos si el usuario está autenticado
     if hasattr(request.state, "user_id") and request.state.user_id:
         headers["X-User-Id"] = request.state.user_id
         headers["X-User-Role"] = request.state.user_role
 
-    # Leer el body
-    body = await request.body()
+    body = request.stream() if streaming_upload else await request.body()
+    streaming_download = full_path.startswith("/api/v1/dataset/archivos/")
 
     try:
-        response = await http_client.request(
+        extra: dict[str, Any] = {"timeout": httpx.Timeout(30.0, read=300.0, write=300.0)} if streaming_upload else {}
+        upstream = http_client.build_request(
             method=request.method,
             url=target_url,
             headers=headers,
             content=body,
             params=dict(request.query_params),
+            **extra,
         )
+        response = await http_client.send(upstream, stream=streaming_download)
     except httpx.ConnectError:
         logger.error("No se puede conectar a %s", target_url)
         return JSONResponse(
@@ -258,15 +378,28 @@ async def proxy(request: Request, path: str) -> Response:
             content={"error": "timeout", "message": "El servicio tardó demasiado en responder"},
         )
 
-    # Filtrar headers de respuesta que no deben propagarse
+    # Filtrar headers de respuesta que no deben propagarse. Set-Cookie puede venir
+    # varias veces (por ejemplo, al borrar la cookie de sesión): se copian todas.
     response_headers = {
         k: v for k, v in response.headers.items()
-        if k.lower() not in {"transfer-encoding", "connection"}
+        if k.lower() not in {"transfer-encoding", "connection", "set-cookie", "content-length"}
     }
 
-    return Response(
+    if streaming_download:
+        return StreamingResponse(
+            response.aiter_bytes(),
+            status_code=response.status_code,
+            headers=response_headers,
+            media_type=response.headers.get("content-type"),
+            background=BackgroundTask(response.aclose),
+        )
+
+    proxied = Response(
         content=response.content,
         status_code=response.status_code,
         headers=response_headers,
         media_type=response.headers.get("content-type"),
     )
+    for cookie in response.headers.get_list("set-cookie"):
+        proxied.headers.append("set-cookie", cookie)
+    return proxied

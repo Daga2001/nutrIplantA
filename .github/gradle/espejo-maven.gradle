@@ -1,0 +1,42 @@
+// Script de inicio de Gradle para GitHub Actions.
+//
+// Maven Central a veces responde 429 (demasiadas solicitudes) a las máquinas
+// de GitHub y eso tumbaba la compilación de la app. Este script pone primero
+// el espejo de Maven Central que mantiene Google; los repositorios de siempre
+// quedan detrás, como respaldo. Aplica también a la parte de Flutter que se
+// compila junto con la app (flutter_tools/gradle).
+def espejo = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { settings ->
+    // Plugins: espejo primero y el portal de plugins de Gradle de respaldo
+    // (al declarar repositorios aquí, Gradle ya no lo agrega por su cuenta).
+    settings.pluginManagement.repositories {
+        maven { url = espejo; name = 'EspejoMavenCentralGoogle' }
+        gradlePluginPortal()
+    }
+    // Librerías declaradas en settings (la usa flutter_tools/gradle).
+    settings.dependencyResolutionManagement.repositories {
+        maven { url = espejo; name = 'EspejoMavenCentralGoogle' }
+    }
+}
+
+// Repositorios de los scripts de compilación de cada proyecto (por ejemplo,
+// el plugin integration_test de Flutter declara los suyos en buildscript).
+allprojects { proyecto ->
+    proyecto.buildscript.repositories {
+        maven { url = espejo; name = 'EspejoMavenCentralGoogle' }
+    }
+}
+
+settingsEvaluated { settings ->
+    // Librerías declaradas en cada proyecto (la usa la app), solo si la
+    // compilación permite repositorios por proyecto.
+    def modo = settings.dependencyResolutionManagement.repositoriesMode.get()
+    if (modo != RepositoriesMode.FAIL_ON_PROJECT_REPOS) {
+        settings.gradle.allprojects { proyecto ->
+            proyecto.repositories {
+                maven { url = espejo; name = 'EspejoMavenCentralGoogle' }
+            }
+        }
+    }
+}

@@ -28,6 +28,7 @@ class PostgresRefreshTokenRepository(IRefreshTokenRepository):
                 parent_jti=token.parent_jti,
                 expires_at=token.expires_at,
                 revoked_at=token.revoked_at,
+                remember=token.remember,
                 created_at=token.created_at,
             )
             self._session.add(db_token)
@@ -54,6 +55,12 @@ class PostgresRefreshTokenRepository(IRefreshTokenRepository):
         await self._session.execute(stmt)
         await self._session.commit()
 
+    async def find_child(self, parent_jti: UUID) -> RefreshToken | None:
+        stmt = select(RefreshTokenModel).where(RefreshTokenModel.parent_jti == parent_jti)
+        result = await self._session.execute(stmt)
+        row = result.scalars().first()
+        return self._to_domain(row) if row else None
+
     async def find_active_by_user(self, user_id: UUID) -> list[RefreshToken]:
         """Listar tokens activos del usuario."""
         stmt = select(RefreshTokenModel).where(
@@ -72,5 +79,6 @@ class PostgresRefreshTokenRepository(IRefreshTokenRepository):
             parent_jti=db.parent_jti,
             expires_at=db.expires_at,
             revoked_at=db.revoked_at,
+            remember=db.remember,
             created_at=db.created_at,
         )

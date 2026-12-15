@@ -4,14 +4,14 @@ from uuid import uuid4
 import pytest
 
 from diagnostico.domain.exceptions import CultivoNoAutorizadoError, CultivoNotFoundError
-from diagnostico.domain.models.cultivo import Cultivo, VariedadVid
 from diagnostico.domain.models.diagnostico import EstadoGeneral
+from diagnostico.domain.models.finca import Cultivo, Finca, RolFinca
 from diagnostico.domain.services.diagnostico_service import DiagnosticoService
-from diagnostico.infrastructure.persistence.in_memory_cultivo_repository import (
-    InMemoryCultivoRepository,
-)
 from diagnostico.infrastructure.persistence.in_memory_diagnostico_repository import (
     InMemoryDiagnosticoRepository,
+)
+from diagnostico.infrastructure.persistence.in_memory_finca_repository import (
+    InMemoryFincaRepository,
 )
 from diagnostico.infrastructure.vision.mock_vision_provider import MockVisionProvider
 
@@ -20,8 +20,20 @@ OTRO_USER_ID = uuid4()
 
 
 @pytest.fixture
-def cultivo_repo() -> InMemoryCultivoRepository:
-    return InMemoryCultivoRepository()
+def cultivo_repo() -> InMemoryFincaRepository:
+    return InMemoryFincaRepository()
+
+
+async def cultivo_de(repo: InMemoryFincaRepository, user_id, nombre: str) -> Cultivo:
+    """Un cultivo en una finca donde [user_id] es supervisor."""
+    finca = Finca(nombre=nombre, ubicacion="La Unión", descripcion=None, created_by=user_id)
+    await repo.crear_finca(finca, user_id)
+    cultivo = Cultivo(finca_id=finca.id, lote="3", surco_inicial=None, surco_final=None, nombre_cultivo_id=1,
+                      variedad_id=10, suelo_id=20, etapa_id=30, edad_meses=12, observaciones=None,
+                      created_by=user_id)
+    await repo.guardar_cultivo(cultivo)
+    assert repo.miembros[(finca.id, user_id)] == RolFinca.SUPERVISOR
+    return cultivo
 
 
 @pytest.fixture
@@ -31,20 +43,15 @@ def diagnostico_repo() -> InMemoryDiagnosticoRepository:
 
 @pytest.fixture
 def service(
-    cultivo_repo: InMemoryCultivoRepository,
+    cultivo_repo: InMemoryFincaRepository,
     diagnostico_repo: InMemoryDiagnosticoRepository,
 ) -> DiagnosticoService:
     return DiagnosticoService(diagnostico_repo, cultivo_repo, MockVisionProvider())
 
 
 @pytest.fixture
-async def cultivo_guardado(cultivo_repo: InMemoryCultivoRepository) -> Cultivo:
-    cultivo = Cultivo(
-        user_id=USER_ID,
-        nombre_finca="Finca Test",
-        variedad=VariedadVid.ISABELLA,
-    )
-    return await cultivo_repo.save(cultivo)
+async def cultivo_guardado(cultivo_repo: InMemoryFincaRepository) -> Cultivo:
+    return await cultivo_de(cultivo_repo, USER_ID, "Finca Test")
 
 
 class TestDiagnosticoServiceCrear:
@@ -110,15 +117,10 @@ class TestDiagnosticoServiceHistorial:
     async def test_historial_usuario_solo_muestra_sus_diagnosticos(
         self,
         service: DiagnosticoService,
-        cultivo_repo: InMemoryCultivoRepository,
+        cultivo_repo: InMemoryFincaRepository,
         cultivo_guardado: Cultivo,
     ) -> None:
-        cultivo_otro = Cultivo(
-            user_id=OTRO_USER_ID,
-            nombre_finca="Finca Otro",
-            variedad=VariedadVid.MALBEC,
-        )
-        await cultivo_repo.save(cultivo_otro)
+        cultivo_otro = await cultivo_de(cultivo_repo, OTRO_USER_ID, "Finca Otro")
 
         await service.crear_diagnostico(cultivo_guardado.id, USER_ID, "url1.jpg")
         await service.crear_diagnostico(cultivo_guardado.id, USER_ID, "url2.jpg")

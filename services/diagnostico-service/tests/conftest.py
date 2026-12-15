@@ -1,19 +1,19 @@
 """Fixtures compartidas para tests del diagnostico-service."""
 import pytest
 
-from diagnostico.infrastructure.persistence.in_memory_cultivo_repository import (
-    InMemoryCultivoRepository,
-)
 from diagnostico.infrastructure.persistence.in_memory_diagnostico_repository import (
     InMemoryDiagnosticoRepository,
     InMemoryPlanAbonoRepository,
     InMemoryRecordatorioRepository,
 )
+from diagnostico.infrastructure.persistence.in_memory_finca_repository import (
+    InMemoryFincaRepository,
+)
 
 
 @pytest.fixture
-def cultivo_repo() -> InMemoryCultivoRepository:
-    return InMemoryCultivoRepository()
+def finca_repo() -> InMemoryFincaRepository:
+    return InMemoryFincaRepository()
 
 
 @pytest.fixture

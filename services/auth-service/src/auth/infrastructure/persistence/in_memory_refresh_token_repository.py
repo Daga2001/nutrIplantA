@@ -23,6 +23,9 @@ class InMemoryRefreshTokenRepository(IRefreshTokenRepository):
             if token.user_id == user_id and not token.is_revoked:
                 token.revoke()
 
+    async def find_child(self, parent_jti: UUID) -> RefreshToken | None:
+        return next((t for t in self._tokens.values() if t.parent_jti == parent_jti), None)
+
     async def find_active_by_user(self, user_id: UUID) -> list[RefreshToken]:
         return [
             t for t in self._tokens.values()

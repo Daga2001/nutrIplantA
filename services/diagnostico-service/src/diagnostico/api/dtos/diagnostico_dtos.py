@@ -4,45 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from diagnostico.domain.models.cultivo import VariedadVid
 from diagnostico.domain.models.diagnostico import EstadoGeneral, NivelConfianza
 from diagnostico.domain.models.plan_abono import EstadoRecordatorio
-
-
-# ============================================================
-# Cultivos
-# ============================================================
-class CultivoCreateRequest(BaseModel):
-    nombre_finca: str = Field(..., min_length=2, max_length=255)
-    variedad: VariedadVid
-    vereda: str = Field(default="", max_length=255)
-    fila: str = Field(default="", max_length=100)
-    subparcela: str = Field(default="", max_length=100)
-    notas: str = Field(default="", max_length=1000)
-
-
-class CultivoUpdateRequest(BaseModel):
-    nombre_finca: str | None = Field(default=None, min_length=2, max_length=255)
-    variedad: VariedadVid | None = None
-    vereda: str | None = Field(default=None, max_length=255)
-    fila: str | None = Field(default=None, max_length=100)
-    subparcela: str | None = Field(default=None, max_length=100)
-    notas: str | None = Field(default=None, max_length=1000)
-
-
-class CultivoResponse(BaseModel):
-    id: UUID
-    user_id: UUID
-    nombre_finca: str
-    variedad: VariedadVid
-    vereda: str
-    fila: str
-    subparcela: str
-    notas: str
-    created_at: datetime
-    updated_at: datetime
-
-    model_config = {"from_attributes": True}
 
 
 # ============================================================

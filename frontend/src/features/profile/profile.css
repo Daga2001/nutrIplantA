@@ -1,0 +1,19 @@
+/* HU_NTP_05: interruptor y filas de Mi perfil, con los valores de np.css del prototipo. */
+.registration .sw { width: 56px; height: 34px; border-radius: 17px; background: var(--gri-c); border: 2px solid var(--borde); position: relative; flex: none; cursor: pointer; padding: 0; }
+.registration .sw::after { content: ''; position: absolute; top: 6px; left: 6px; width: 18px; height: 18px; border-radius: 9px; background: var(--borde); }
+.registration .sw.on { background: var(--hoja); border-color: var(--hoja); }
+.registration .sw.on::after { left: auto; right: 4px; top: 3px; width: 24px; height: 24px; border-radius: 12px; background: #fff; }
+.registration .sw:focus-visible { outline: 3px solid var(--cie-t); outline-offset: 3px; }
+.registration .sw:disabled { cursor: progress; opacity: .7; }
+.registration .tag { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 12px 2px 8px; border-radius: 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.registration .tag.ok { background: var(--brote); color: var(--hoja-osc); }
+.registration .tag.gry { background: var(--gri-c); color: var(--uva2); }
+.registration .lockt { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--hoja-osc); }
+.registration .kv { display: flex; flex-direction: column; gap: 8px; }
+.registration .kv > div { display: flex; gap: 12px; flex-wrap: wrap; font-size: 18px; }
+.registration .kv > div > span:first-child { color: var(--uva2); min-width: 160px; }
+.registration .qr { width: 220px; height: 220px; image-rendering: pixelated; border: 1px solid var(--linea); border-radius: 12px; background: #fff; }
+.registration .clave { font-family: ui-monospace, Menlo, monospace; font-weight: 700; letter-spacing: .04em; }
+.registration .inp.code { font-size: 26px; letter-spacing: .3em; font-weight: 700; max-width: 260px; }
+.registration .card .it .grow { flex: 1 1 0; min-width: 0; }
+.registration .card .it > .tag, .registration .card .it > .ic { flex: none; }
